@@ -7,7 +7,7 @@ from pathlib import Path
 
 import duckdb
 
-from .sample import IDS, validate_record
+from .sample import IDS, load_demo, validate_record
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS advisories (
@@ -66,7 +66,7 @@ def _publish(db, run_id, staged):
     """, [now(), len(staged), inserted, updated, len(staged) - inserted - updated, run_id])
 
 
-def refresh(path: Path, load: Callable[[str], dict]) -> dict:
+def refresh(path: Path, load: Callable[[str], dict] | None = None) -> dict:
     """Read all five inputs before changing the last good sample."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with duckdb.connect(str(path)) as db:
@@ -84,6 +84,8 @@ def refresh(path: Path, load: Callable[[str], dict]) -> dict:
         staged = {}
         key = None
         try:
+            if load is None:
+                load = load_demo().__getitem__
             for key in IDS:
                 record = load(key)
                 validate_record(key, record)
@@ -102,6 +104,6 @@ def refresh(path: Path, load: Callable[[str], dict]) -> dict:
             db.execute("""
                 UPDATE runs SET status = 'failed', finished = ?, checked = ?, inserted = 0,
                     updated = 0, unchanged = 0, failed = ?, failed_id = ?, reason = ?
-                WHERE id = ?
+                WHERE id = ? AND status = 'running'
             """, [now(), len(staged) + failed, failed, key, reason[:240], run_id])
         return latest(db)

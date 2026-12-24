@@ -7,7 +7,7 @@ from unicodedata import category
 
 import duckdb
 
-from .sample import IDS, SOURCE, load_demo
+from .sample import IDS, SOURCE
 from .store import latest, read_record, refresh
 
 
@@ -63,7 +63,7 @@ def main(argv=None):
                 from .live import refresh_live
                 run = refresh_live(path)
             else:
-                run = refresh(path, load_demo().__getitem__)
+                run = refresh(path)
             print_run(run)
             if run["status"] != "success":
                 print("No changes committed. Check status and retry the same command.", file=sys.stderr)
@@ -71,7 +71,7 @@ def main(argv=None):
             print("IDs:", " ".join(IDS))
             return 0
         if not path.exists():
-            print("No complete import. Run refresh first.")
+            print("No complete import. Run refresh" + (" --live" if args.live else "") + " first.")
             return int(args.command == "show")
         with duckdb.connect(str(path), read_only=True) as db:
             if args.command == "show":

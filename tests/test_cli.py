@@ -46,6 +46,15 @@ class CliTests(unittest.TestCase):
     def test_terminal_controls(self):
         self.assertEqual(clean("ab\x1b\n\u202e!"), "ab   !")
 
+    def test_broken_bundle_is_a_visible_attempt(self):
+        self.invoke()
+        with patch("chainpulse.store.load_demo", side_effect=ValueError("missing sample ID")):
+            self.assertIn("checked=0", self.invoke("refresh", code=1))
+        status = self.invoke("status")
+        self.assertIn("missing sample ID", status)
+        self.assertIn("Last success: #1", status)
+        self.assertIn("unchanged=5", self.invoke())
+
     def invoke(self, *args, code=0):
         output = StringIO()
         with chdir(self.cwd), redirect_stdout(output), redirect_stderr(output):
