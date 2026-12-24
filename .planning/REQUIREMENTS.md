@@ -1,6 +1,7 @@
 # Requirements: ChainPulse
 
-**Defined:** 2026-12-24  
+**Defined:** 2026-12-24
+
 **Core value:** A developer can identify which of their dependencies to investigate first and see the evidence behind that decision.
 
 ## v1 Requirements

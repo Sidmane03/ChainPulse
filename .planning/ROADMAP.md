@@ -19,10 +19,14 @@ The MVP moves from a small local advisory import to a dashboard that answers two
 ## Phase Details
 
 ### Phase 1: Repeatable OSV import
-**Goal:** Inspect a small, refreshable set of npm advisories locally.  
-**Mode:** mvp  
-**Depends on:** None  
-**Requirements:** SYNC-01, SYNC-02, SYNC-03  
+**Goal:** Inspect a small, refreshable set of npm advisories locally.
+
+**Mode:** mvp
+
+**Depends on:** None
+
+**Requirements:** SYNC-01, SYNC-02, SYNC-03
+
 **Plans:** TBD
 
 **Success Criteria**
@@ -32,10 +36,14 @@ The MVP moves from a small local advisory import to a dashboard that answers two
 3. Interrupt a refresh and retry. The resulting records match a clean uninterrupted run and the failed run remains visible.
 
 ### Phase 2: First npm project report
-**Goal:** Identify affected npm versions recorded in a local lockfile.  
-**Mode:** mvp  
-**Depends on:** Phase 1  
-**Requirements:** DATA-01, DATA-02, NPM-01, NPM-02  
+**Goal:** Identify affected npm versions recorded in a local lockfile.
+
+**Mode:** mvp
+
+**Depends on:** Phase 1
+
+**Requirements:** DATA-01, DATA-02, NPM-01, NPM-02
+
 **Plans:** TBD
 
 **Success Criteria**
@@ -47,10 +55,14 @@ The MVP moves from a small local advisory import to a dashboard that answers two
 5. Trace both matched and unmatched versions to a dated input and a stable project ID and type. Rechecking a changed file preserves the earlier observations.
 
 ### Phase 3: Explainable triage
-**Goal:** Decide which npm findings need attention first and understand why.  
-**Mode:** mvp  
-**Depends on:** Phase 2  
-**Requirements:** INTEL-01, INTEL-02, INTEL-03, RISK-01, RISK-02  
+**Goal:** Decide which npm findings need attention first and understand why.
+
+**Mode:** mvp
+
+**Depends on:** Phase 2
+
+**Requirements:** INTEL-01, INTEL-02, INTEL-03, RISK-01, RISK-02
+
 **Plans:** TBD
 
 **Success Criteria**
@@ -60,10 +72,14 @@ The MVP moves from a small local advisory import to a dashboard that answers two
 3. Repeat a report with unchanged inputs and get the same order and reasons. Changing a single signal in the example produces the documented effect.
 
 ### Phase 4: PyPI and coverage
-**Goal:** Analyze pinned Python dependencies alongside npm and see what was checked.  
-**Mode:** mvp  
-**Depends on:** Phase 3  
-**Requirements:** PYPI-01, PYPI-02, COVER-01  
+**Goal:** Analyze pinned Python dependencies alongside npm and see what was checked.
+
+**Mode:** mvp
+
+**Depends on:** Phase 3
+
+**Requirements:** PYPI-01, PYPI-02, COVER-01
+
 **Plans:** TBD
 
 **Success Criteria**
@@ -73,10 +89,14 @@ The MVP moves from a small local advisory import to a dashboard that answers two
 3. Compare a complete run with zero findings to an incomplete run containing an unsupported specifier or unavailable source. Counts and warnings explain the difference.
 
 ### Phase 5: Dashboard and project trends
-**Goal:** Triage a local project and see how its findings changed across scans.  
-**Mode:** mvp  
-**Depends on:** Phase 4  
-**Requirements:** UI-01, UI-02, UI-03, HIST-01, HIST-02, DEMO-01  
+**Goal:** Triage a local project and see how its findings changed across scans.
+
+**Mode:** mvp
+
+**Depends on:** Phase 4
+
+**Requirements:** UI-01, UI-02, UI-03, HIST-01, HIST-02, DEMO-01
+
 **Plans:** TBD
 
 **Success Criteria**
