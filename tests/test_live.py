@@ -43,10 +43,16 @@ class LiveTests(unittest.TestCase):
         self.data[IDS[0]]["withdrawn"] = "2026-11-01T00:00:00Z"
         self.assertEqual(self.run_live()["updated"], 2)
         with duckdb.connect(str(self.path), read_only=True) as db:
-            self.assertIn("withdrawn", read_record(db, IDS[0])[0])
+            saved = read_record(db, IDS[0])
+            if saved is None:
+                self.fail("Missing live advisory")
+            self.assertIn("withdrawn", saved[0])
         with duckdb.connect(str(demo), read_only=True) as db:
-            self.assertNotIn("withdrawn", read_record(db, IDS[0])[0])
-            self.assertEqual(latest(db)["id"], 1)
+            saved, run = read_record(db, IDS[0]), latest(db)
+            if saved is None or run is None:
+                self.fail("Missing demo advisory or attempt")
+            self.assertNotIn("withdrawn", saved[0])
+            self.assertEqual(run["id"], 1)
 
     def test_failed_responses_never_publish(self):
         def timeout():
@@ -73,4 +79,7 @@ class LiveTests(unittest.TestCase):
                 self.assertEqual(self.requests, [SOURCE + key for key in IDS[:2]])
                 with duckdb.connect(str(self.path), read_only=True) as db:
                     self.assertEqual(latest(db, success=True), first)
-                    self.assertNotEqual(read_record(db, IDS[0])[0]["summary"], "uncommitted")
+                    saved = read_record(db, IDS[0])
+                    if saved is None:
+                        self.fail("Failure removed a previously saved record")
+                    self.assertNotEqual(saved[0]["summary"], "uncommitted")

@@ -17,9 +17,16 @@ class StoreTests(unittest.TestCase):
 
     def snapshot(self):
         with duckdb.connect(str(self.path), read_only=True) as db:
-            self.assertEqual(db.execute("SELECT count(*) FROM advisories").fetchone()[0], 5)
-            self.assertEqual(latest(db)["id"], latest(db, success=True)["id"])
-            return [read_record(db, key) for key in IDS]
+            self.assertEqual(db.execute("SELECT count(*) FROM advisories").fetchone(), (5,))
+            self.assertIsNotNone(latest(db))
+            self.assertEqual(latest(db), latest(db, success=True))
+            records = []
+            for key in IDS:
+                record = read_record(db, key)
+                if record is None:
+                    self.fail(f"Missing saved advisory {key}")
+                records.append(record)
+            return records
 
     def test_replay_and_timestamp_ties(self):
         def run():

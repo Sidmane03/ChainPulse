@@ -78,7 +78,10 @@ refresh(Path(sys.argv[1]), read)
         self.assertEqual(result.returncode, 37)
         self.assertEqual(self.snapshot(), original)
         with duckdb.connect(str(self.path), read_only=True) as db:
-            self.assertEqual(store.latest(db)["status"], "running")
+            pending = store.latest(db)
+            if pending is None:
+                self.fail("Missing attempt after crash")
+            self.assertEqual(pending["status"], "running")
         self.change_two()
         retry = store.refresh(self.path, self.data.__getitem__)
         self.assertEqual((retry["updated"], retry["unchanged"], retry["checked"]), (2, 3, 5))
@@ -89,8 +92,11 @@ refresh(Path(sys.argv[1]), read)
         self.assertEqual([row[:2] for row in self.snapshot()[1]], expected)
         self.assertEqual(store.refresh(self.path, self.data.__getitem__)["unchanged"], 5)
         with duckdb.connect(str(self.path), read_only=True) as db:
-            self.assertEqual(store.latest(db, success=False)["status"], "interrupted")
-            self.assertEqual(db.execute("SELECT count(*) FROM runs").fetchone()[0], 4)
+            interrupted = store.latest(db, success=False)
+            if interrupted is None:
+                self.fail("Missing interruption history")
+            self.assertEqual(interrupted["status"], "interrupted")
+            self.assertEqual(db.execute("SELECT count(*) FROM runs").fetchone(), (4,))
 
     def test_competing_writer_cannot_repair_active_run(self):
         def read(key):
