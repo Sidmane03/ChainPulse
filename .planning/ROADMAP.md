@@ -47,7 +47,10 @@ The MVP moves from a small local advisory import to a dashboard that answers two
 
 **Requirements:** DATA-01, DATA-02, NPM-01, NPM-02
 
-**Plans:** TBD
+**Plans:** 2 sequential plans
+
+- [ ] [02-01 npm catalog and alias groups](phases/02-first-npm-project-report/02-01-PLAN.md)
+- [ ] [02-02 lockfile report and history](phases/02-first-npm-project-report/02-02-PLAN.md)
 
 **Success Criteria**
 
