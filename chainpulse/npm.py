@@ -34,8 +34,10 @@ def dependencies(lock):
     if not isinstance(lock, dict) or lock.get("lockfileVersion") != 3:
         raise ValueError("Expected package-lock.json with lockfileVersion 3")
     packages = lock.get("packages")
-    if not isinstance(packages, dict) or not isinstance(packages.get(""), dict):
+    if not isinstance(packages, dict) or "" not in packages:
         raise ValueError("Expected a v3 packages map with a root entry")
+    if not isinstance(packages[""], dict):
+        raise TypeError("Invalid root package")
     found = {}
     skipped = []
     for path, item in sorted(packages.items()):
@@ -53,7 +55,7 @@ def dependencies(lock):
 def in_range(version: Version, events: list) -> bool:
     """OSV SEMVER intervals. An introduced 0 precedes even 0.0.0 prereleases."""
     if not isinstance(events, list):
-        raise ValueError("invalid events")
+        raise TypeError("invalid events")
     changes = []
     limits = []
     introduced = False
@@ -63,7 +65,7 @@ def in_range(version: Version, events: list) -> bool:
             raise ValueError("invalid event")
         kind, raw = next(iter(event.items()))
         if not isinstance(raw, str):
-            raise ValueError("invalid boundary")
+            raise TypeError("invalid boundary")
         if kind == "limit":
             limits.append(raw == "*" or version < Version.parse(raw))
         elif kind in ("introduced", "fixed", "last_affected"):
@@ -108,6 +110,6 @@ def match(version: str, affected: dict):
         try:
             if in_range(parsed, events):
                 return {"events": events}, None
-        except ValueError:
+        except (TypeError, ValueError):
             warning = "invalid SEMVER events"
     return None, warning

@@ -1,6 +1,7 @@
 """Refresh OSV advisories and inspect local npm dependencies."""
 
 import argparse
+import json
 import sys
 from pathlib import Path
 from unicodedata import category
@@ -48,6 +49,11 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command")
     catalog = commands.add_parser("npm-refresh", help="Replace the npm advisory catalog from OSV")
     catalog.add_argument("--archive", type=Path, help="Use a local OSV npm all.zip instead")
+    scan = commands.add_parser("scan", help="Check local package-lock.json v3 against saved data")
+    scan.add_argument("lockfile", type=Path)
+    scan.add_argument("--demo", action="store_true", help="Use the bundled five advisories")
+    scan.add_argument("--json", action="store_true", help="Print the complete machine-readable report")
+    scan.add_argument("--project", help="Stable project ID (defaults to a local directory identifier)")
     sync = commands.add_parser("refresh", help="Import the sample")
     status = commands.add_parser("status", help="Inspect the last import")
     detail = commands.add_parser("show", help="Inspect one saved advisory")
@@ -56,6 +62,19 @@ def main(argv=None):
     for command in (sync, status, detail):
         command.add_argument("--live", action="store_true", help="Use the separate OSV live store")
     args = parser.parse_args(argv)
+    if args.command == "scan":
+        from . import report
+        try:
+            result = report.scan(args.lockfile, project=args.project, demo=args.demo)
+            if args.json:
+                print(json.dumps(result, indent=2))
+            else:
+                for line in report.lines(result):
+                    print(clean(line))
+            return 0
+        except (duckdb.Error, OSError, TypeError, ValueError, RecursionError) as exc:
+            print(f"Scan failed: {clean(exc)}", file=sys.stderr)
+            return 1
     if args.command == "npm-refresh":
         from .catalog import refresh_catalog
         try:
