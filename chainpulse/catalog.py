@@ -36,7 +36,7 @@ def alias_groups(records):
 def npm_entries(record):
     for item in record.get("affected", []):
         if not isinstance(item, dict) or not isinstance(item.get("package", {}), dict):
-            raise ValueError("Malformed affected entry")
+            raise TypeError("Malformed affected entry")
         pkg = item.get("package", {})
         if pkg.get("ecosystem") == "npm":
             if not isinstance(pkg.get("name"), str) or not pkg["name"]:
@@ -95,7 +95,8 @@ def _build(archive, folder, source, etag):
         active, withdrawn = _stage(archive, folder)
     except (zipfile.BadZipFile, NotImplementedError, RuntimeError, TypeError, RecursionError) as exc:
         raise ValueError("Invalid OSV npm archive") from exc
-    meta = dict(source=source, etag=etag, collected=now(), active=active, withdrawn=withdrawn)
+    meta = {"source": source, "etag": etag, "collected": now(),
+            "active": active, "withdrawn": withdrawn}
     with duckdb.connect(str(folder / "catalog.duckdb")) as db:
         db.execute("SET threads=2")
         db.execute("CREATE TABLE snapshot (metadata VARCHAR)")
