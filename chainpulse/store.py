@@ -78,9 +78,12 @@ def refresh(path: Path, load: Callable[[str], dict] | None = None) -> dict:
                 inserted = 0, updated = 0
             WHERE status = 'running'
         """)
-        run_id = db.execute(
+        created = db.execute(
             "INSERT INTO runs (started, status) VALUES (?, 'running') RETURNING id", [now()]
-        ).fetchone()[0]
+        ).fetchone()
+        if created is None:
+            raise duckdb.Error("Database did not return a refresh attempt ID")
+        run_id = created[0]
         staged = {}
         key = None
         try:
@@ -106,4 +109,7 @@ def refresh(path: Path, load: Callable[[str], dict] | None = None) -> dict:
                     updated = 0, unchanged = 0, failed = ?, failed_id = ?, reason = ?
                 WHERE id = ? AND status = 'running'
             """, [now(), len(staged) + failed, failed, key, reason[:240], run_id])
-        return latest(db)
+        result = latest(db)
+        if result is None or result["id"] != run_id:
+            raise duckdb.Error("Cannot read back the recorded refresh attempt")
+        return result

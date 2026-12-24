@@ -85,7 +85,7 @@ def main(argv=None):
             else:
                 print("No complete import.")
             failure = latest(db, success=False)
-            if failure and failure["id"] != attempt["id"]:
+            if failure and attempt and failure["id"] != attempt["id"]:
                 print("Last unsuccessful run:")
                 print_run(failure)
             return 0
