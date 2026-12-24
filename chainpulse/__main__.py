@@ -46,16 +46,24 @@ def show(db, key):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command")
-    commands.add_parser("refresh", help="Import the sample")
-    commands.add_parser("status", help="Inspect the last import")
+    sync = commands.add_parser("refresh", help="Import the sample")
+    status = commands.add_parser("status", help="Inspect the last import")
     detail = commands.add_parser("show", help="Inspect one saved advisory")
     detail.add_argument("id")
+    parser.set_defaults(live=False)
+    for command in (sync, status, detail):
+        command.add_argument("--live", action="store_true", help="Use the separate OSV live store")
     args = parser.parse_args(argv)
-    path = Path(".chainpulse/demo.duckdb")
-    print(f"ChainPulse | demo | limited npm sample ({len(IDS)} IDs)")
+    mode = "live" if args.live else "demo"
+    path = Path(".chainpulse") / f"{mode}.duckdb"
+    print(f"ChainPulse | {mode} | limited npm sample ({len(IDS)} IDs)")
     try:
         if args.command in (None, "refresh"):
-            run = refresh(path, load_demo().__getitem__)
+            if args.live:
+                from .live import refresh_live
+                run = refresh_live(path)
+            else:
+                run = refresh(path, load_demo().__getitem__)
             print_run(run)
             if run["status"] != "success":
                 return 1
