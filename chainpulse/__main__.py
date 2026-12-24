@@ -1,0 +1,85 @@
+"""Inspect the limited npm sample with python -m chainpulse."""
+
+import argparse
+import sys
+from pathlib import Path
+from unicodedata import category
+
+import duckdb
+
+from .sample import IDS, SOURCE, load_demo
+from .store import latest, read_record, refresh
+
+
+def clean(value):
+    """Keep source text printable on one terminal line."""
+    return "".join(c if category(c)[0] not in "CZ" or c == " " else " " for c in str(value))
+
+
+def print_run(run):
+    status = "unfinished" if run["status"] == "running" else run["status"]
+    print(f"Attempt #{run['id']} {status} | {run['finished'] or run['started']}")
+    fields = ("checked", "inserted", "updated", "unchanged", "failed")
+    counts = {k: run[k] for k in fields}
+    counts["unfinished"] = len(IDS) - run["checked"] if run["checked"] is not None else None
+    print("  ".join(f"{k}={v if v is not None else 'unknown'}" for k, v in counts.items()))
+    if run["reason"]:
+        print(f"{run['failed_id'] or 'Import'}: {clean(run['reason'])}")
+
+
+def show(db, key):
+    saved = read_record(db, key)
+    if saved is None:
+        print("No saved advisory for this ID.", file=sys.stderr)
+        return 1
+    record, collected = saved
+    print(f"{key}  {SOURCE}{key}")
+    print("Summary:", clean(record.get("summary") or "unknown"))
+    print("Published:", record.get("published", "unknown"))
+    print("Modified:", record["modified"])
+    if "withdrawn" in record:
+        print("Withdrawn:", record["withdrawn"])
+    print("Collected (last content change):", collected)
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command")
+    commands.add_parser("refresh", help="Import the sample")
+    commands.add_parser("status", help="Inspect the last import")
+    detail = commands.add_parser("show", help="Inspect one saved advisory")
+    detail.add_argument("id")
+    args = parser.parse_args(argv)
+    path = Path(".chainpulse/demo.duckdb")
+    print(f"ChainPulse | demo | limited npm sample ({len(IDS)} IDs)")
+    try:
+        if args.command in (None, "refresh"):
+            run = refresh(path, load_demo().__getitem__)
+            print_run(run)
+            if run["status"] != "success":
+                return 1
+            print("IDs:", " ".join(IDS))
+            return 0
+        if not path.exists():
+            print("No complete import. Run refresh first.")
+            return int(args.command == "show")
+        with duckdb.connect(str(path), read_only=True) as db:
+            if args.command == "show":
+                return show(db, args.id)
+            attempt = latest(db)
+            if attempt:
+                print_run(attempt)
+            success = latest(db, success=True)
+            if success:
+                print(f"Last success: #{success['id']} at {success['finished']}")
+            else:
+                print("No complete import.")
+            return 0
+    except (duckdb.Error, OSError, ValueError) as exc:
+        print(f"Cannot access sample: {clean(exc)}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
