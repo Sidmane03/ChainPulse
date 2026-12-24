@@ -12,13 +12,13 @@ ChainPulse is a local software supply chain threat intelligence tool for develop
 - **Cost** — Target zero recurring infrastructure spend. Keep the main workflow local and usable without a paid API or an LLM.
 - **Maintainability** — Prefer readable Python and a few direct dependencies. Introduce abstractions and services only for observed needs.
 - **Data** — Use public or authorized sources only. Keep project inputs local by default. Preserve attribution and respect source terms.
-- **Delivery** — Gather requirements and create a roadmap only. Application code requires explicit approval of both the roadmap and a separate first phase plan.
+- **Delivery** — Phase 1 was executed after roadmap approval and an explicit execution request. Follow .planning/STATE.md for subsequent work.
 <!-- GSD:project-end -->
 
 <!-- GSD:stack-start source:STACK.md -->
 ## Technology Stack
 
-The proposed starting stack is Python, HTTPX and DuckDB. Review the rationale and deferred infrastructure in .planning/PROJECT.md before adding dependencies.
+Phase 1 uses Python, HTTPX and DuckDB. Review the rationale and deferred infrastructure in .planning/PROJECT.md before adding dependencies.
 <!-- GSD:stack-end -->
 
 <!-- GSD:conventions-start source:CONVENTIONS.md -->

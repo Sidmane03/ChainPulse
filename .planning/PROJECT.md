@@ -12,11 +12,10 @@ A developer can identify which of their dependencies to investigate first and se
 
 ### Validated
 
-None yet. No application has been implemented.
+- [x] Phase 1 — Import and inspect a limited npm OSV sample, update changed records and recover safely after interruption. [Verification](phases/01-repeatable-osv-import/01-VERIFICATION.md)
 
 ### Active
 
-- [ ] Start with a small, repeatable OSV ingestion pipeline that can refresh a local dataset incrementally.
 - [ ] Normalize advisories, keep source evidence, and collapse duplicate reports conservatively.
 - [ ] Match resolved npm versions from package-lock.json first, then exact PyPI pins from requirements.txt.
 - [ ] Preserve when each project dependency version was observed, including versions with no current finding. Keep source publication and modification dates distinct from local collection times.
@@ -32,7 +31,7 @@ None yet. No application has been implemented.
 
 ## Context
 
-This is a solo portfolio project starting in a workspace with development tooling and no application code. A successful demo begins with public data and a sample project. A developer opens the local dashboard, narrows the list and traces a priority back to a specific package version and source advisory. Incomplete coverage must be visible.
+This solo portfolio project currently provides a local Python CLI with offline and explicit live imports of five fixed advisory IDs. See the [quick start](../README.md). The eventual MVP demo will let a developer trace a dashboard priority back to a specific package version and source advisory. Incomplete coverage must be visible.
 
 ## Post-MVP direction
 
@@ -56,7 +55,7 @@ These fields serve the MVP's project history directly. Defer repository polling,
 - **Cost** — Target zero recurring infrastructure spend. Keep the main workflow local and usable without a paid API or an LLM.
 - **Maintainability** — Prefer readable Python and a few direct dependencies. Introduce abstractions and services only for observed needs.
 - **Data** — Use public or authorized sources only. Keep project inputs local by default. Preserve attribution and respect source terms.
-- **Delivery** — Gather requirements and create a roadmap only. Application code requires explicit approval of both the roadmap and a separate first phase plan.
+- **Delivery** — The roadmap was approved and Phase 1 executed on request. Continue sequentially with interactive planning.
 
 ## Key Decisions
 
@@ -64,7 +63,7 @@ These fields serve the MVP's project history directly. Defer repository polling,
 |---|---|---|
 | Local dashboard with filters and ranked findings | Gives developers a complete triage workflow and a demonstrable portfolio result | Selected |
 | npm before PyPI, both in MVP | Prove one version matching path before adding another | Selected |
-| Begin with Python, HTTPX and an embedded DuckDB file | One local process can refresh and inspect data without a database service | Proposed |
+| Python, HTTPX and one DuckDB file per mode | The sample and live data remain isolated without a database service | Validated in Phase 1 |
 | Use OSV including OpenSSF, plus CISA KEV and FIRST EPSS | Avoid a separate OpenSSF importer unless coverage checks justify it. See [OSV data sources](https://google.github.io/osv.dev/data/) | Selected |
 | Store local project scan history | Show trends from actual project findings without a scheduling service | Selected |
 | Preserve timestamped evidence across project types | Support later comparisons with newly published reports without adding MCP functionality to the MVP | Selected |
@@ -78,4 +77,4 @@ At each phase transition, review active requirements against evidence, record va
 At each milestone, reassess the core value, review all sections and exclusions, and update the context to reflect what shipped.
 
 ---
-*Last updated 2026-12-24 after defining the five increments and post-MVP direction.*
+*Last updated 2026-12-24 after Phase 1 verification.*
