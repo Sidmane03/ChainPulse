@@ -1,4 +1,4 @@
-"""Inspect the limited npm sample with python -m chainpulse."""
+"""Refresh OSV advisories and inspect local npm dependencies."""
 
 import argparse
 import sys
@@ -46,6 +46,8 @@ def show(db, key):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command")
+    catalog = commands.add_parser("npm-refresh", help="Replace the npm advisory catalog from OSV")
+    catalog.add_argument("--archive", type=Path, help="Use a local OSV npm all.zip instead")
     sync = commands.add_parser("refresh", help="Import the sample")
     status = commands.add_parser("status", help="Inspect the last import")
     detail = commands.add_parser("show", help="Inspect one saved advisory")
@@ -54,6 +56,17 @@ def main(argv=None):
     for command in (sync, status, detail):
         command.add_argument("--live", action="store_true", help="Use the separate OSV live store")
     args = parser.parse_args(argv)
+    if args.command == "npm-refresh":
+        from .catalog import refresh_catalog
+        try:
+            meta = refresh_catalog(args.archive)
+        except (duckdb.Error, OSError, ValueError) as exc:
+            print(f"Catalog refresh failed: {clean(exc)}", file=sys.stderr)
+            return 1
+        state = "unchanged" if meta.get("unchanged") else "published"
+        print(f"OSV npm catalog {state} | {meta['source']} | {meta['collected']}")
+        print(f"active={meta['active']} withdrawn={meta['withdrawn']}")
+        return 0
     mode = "live" if args.live else "demo"
     path = Path(".chainpulse") / f"{mode}.duckdb"
     print(f"ChainPulse | {mode} | limited npm sample ({len(IDS)} IDs)")
