@@ -3,10 +3,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import chdir, redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
-from chainpulse.__main__ import clean
-from chainpulse.sample import IDS
+from chainpulse.__main__ import clean, main
+from chainpulse.sample import IDS, load_demo
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -42,3 +45,35 @@ class CliTests(unittest.TestCase):
 
     def test_terminal_controls(self):
         self.assertEqual(clean("ab\x1b\n\u202e!"), "ab   !")
+
+    def invoke(self, *args, code=0):
+        output = StringIO()
+        with chdir(self.cwd), redirect_stdout(output), redirect_stderr(output):
+            result = main(list(args))
+        self.assertEqual(result, code, output.getvalue())
+        return output.getvalue()
+
+    def test_live_failure_and_offline_inspection(self):
+        data = load_demo()
+        with patch("chainpulse.live.fetch", side_effect=lambda client, key: data[key]):
+            self.assertIn("inserted=5", self.invoke("refresh", "--live"))
+        with patch("chainpulse.live.fetch", side_effect=[
+            data[IDS[0]], ValueError("simulated\x1b[0m\nerror")
+        ]):
+            output = self.invoke("refresh", "--live", code=1)
+            for item in ("checked=2", "failed=1", "unfinished=3", "updated=0", IDS[1]):
+                self.assertIn(item, output)
+            self.assertNotIn("\x1b", output)
+        with patch("httpx.Client.send", side_effect=AssertionError("unexpected network")) as send:
+            status = self.invoke("status", "--live")
+            self.assertIn("Attempt #2 failed", status)
+            self.assertIn("Last success: #1", status)
+            self.assertIn("Published:", self.invoke("show", IDS[0], "--live"))
+            self.assertIn("No complete import", self.invoke("status"))
+            self.assertIn("inserted=5", self.invoke())
+            send.assert_not_called()
+        with patch("chainpulse.live.fetch", side_effect=lambda client, key: data[key]):
+            self.assertIn("unchanged=5", self.invoke("refresh", "--live"))
+        status = self.invoke("status", "--live")
+        self.assertIn("Last success: #3", status)
+        self.assertIn("Attempt #2 failed", status)
