@@ -14,11 +14,11 @@ A developer can identify which of their dependencies to investigate first and se
 
 - [x] Phase 1 — Import and inspect a limited npm OSV sample, update changed records and recover safely after interruption. [Verification](phases/01-repeatable-osv-import/01-VERIFICATION.md)
 
+- [x] Phase 2 — Refresh the OSV npm catalog, group explicit aliases and match npm v3 lockfiles. Retain dated observations of matched and unmatched versions. [Verification](phases/02-first-npm-project-report/02-VERIFICATION.md)
+
 ### Active
 
-- [ ] Normalize advisories, keep source evidence, and collapse duplicate reports conservatively.
-- [ ] Match resolved npm versions from package-lock.json first, then exact PyPI pins from requirements.txt.
-- [ ] Preserve when each project dependency version was observed, including versions with no current finding. Keep source publication and modification dates distinct from local collection times.
+- [ ] Extend matching and dated observations to exact PyPI pins from requirements.txt.
 - [ ] Prioritize matches deterministically using available CVSS, FIRST EPSS, CISA KEV and malicious package evidence. Explain missing information.
 - [ ] Let developers filter and inspect ranked findings for a local project in a dashboard and compare results across scans.
 - [ ] Demonstrate each capability with meaningful tests, reproducible examples and short explanations of significant choices.
@@ -31,7 +31,7 @@ A developer can identify which of their dependencies to investigate first and se
 
 ## Context
 
-This solo portfolio project currently provides a local Python CLI with offline and explicit live imports of five fixed advisory IDs. See the [quick start](../README.md). The eventual MVP demo will let a developer trace a dashboard priority back to a specific package version and source advisory. Incomplete coverage must be visible.
+The local Python CLI supports the five-record demo and full OSV npm export. It checks v3 lockfiles and saves project reports locally. See the [quick start](../README.md). The eventual MVP dashboard will explain priorities and expose incomplete coverage.
 
 ## Post-MVP direction
 
@@ -77,4 +77,4 @@ At each phase transition, review active requirements against evidence, record va
 At each milestone, reassess the core value, review all sections and exclusions, and update the context to reflect what shipped.
 
 ---
-*Last updated 2026-12-24 after Phase 1 verification.*
+*Last updated 2026-12-24 after Phase 2 verification.*
