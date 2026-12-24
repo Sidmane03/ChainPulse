@@ -31,14 +31,14 @@ def validate_record(expected: str, record: dict) -> None:
         datetime.fromisoformat(value)
 
     if not isinstance(record.get("summary", ""), str):
-        raise ValueError("invalid summary")
+        raise TypeError("invalid summary")
     affected = record.get("affected", [])
     if not isinstance(affected, list):
-        raise ValueError("invalid affected list")
+        raise TypeError("invalid affected list")
     npm = False
     for item in affected:
         if not isinstance(item, dict) or not isinstance(item.get("package", {}), dict):
-            raise ValueError("invalid affected entry")
+            raise TypeError("invalid affected entry")
         package = item.get("package", {})
         if package.get("ecosystem") == "npm" and package.get("name"):
             npm = True

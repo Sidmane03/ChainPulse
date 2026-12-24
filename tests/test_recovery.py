@@ -74,7 +74,7 @@ def read(key):
 refresh(Path(sys.argv[1]), read)
 """
         result = subprocess.run([sys.executable, "-c", child, str(self.path)],
-                                cwd=Path(__file__).resolve().parents[1], timeout=20)
+                                cwd=Path(__file__).resolve().parents[1], timeout=20, check=False)
         self.assertEqual(result.returncode, 37)
         self.assertEqual(self.snapshot(), original)
         with duckdb.connect(str(self.path), read_only=True) as db:
@@ -98,7 +98,7 @@ refresh(Path(sys.argv[1]), read)
                 result = subprocess.run(
                     [sys.executable, "-m", "chainpulse"], cwd=self.path.parent,
                     env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])},
-                    capture_output=True, timeout=20,
+                    capture_output=True, timeout=20, check=False,
                 )
                 outcomes.append(result.returncode)
             return self.data[key]

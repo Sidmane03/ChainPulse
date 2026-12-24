@@ -24,7 +24,7 @@ class CliTests(unittest.TestCase):
         result = subprocess.run(
             [sys.executable, "-m", "chainpulse", *args], cwd=self.cwd,
             env={**os.environ, "PYTHONPATH": str(ROOT), "PYTHONUTF8": "1"},
-            capture_output=True, encoding="utf-8", timeout=20,
+            capture_output=True, encoding="utf-8", timeout=20, check=False,
         )
         self.assertEqual(result.returncode, code, result.stderr + result.stdout)
         return result.stdout + result.stderr

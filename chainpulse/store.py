@@ -101,7 +101,7 @@ def refresh(path: Path, load: Callable[[str], dict] | None = None) -> dict:
             except BaseException:
                 db.rollback()
                 raise
-        except (Exception, KeyboardInterrupt) as exc:
+        except (duckdb.Error, OSError, ValueError, TypeError, RuntimeError, KeyboardInterrupt) as exc:
             reason = str(exc) if isinstance(exc, (ValueError, OSError)) else type(exc).__name__
             failed = int(key is not None)
             db.execute("""
