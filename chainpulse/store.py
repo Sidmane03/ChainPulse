@@ -32,8 +32,10 @@ def now():
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
-def latest(db, *, success=False):
-    condition = "WHERE status = 'success'" if success else ""
+def latest(db, *, success=None):
+    condition = ""
+    if success is not None:
+        condition = "WHERE status = 'success'" if success else "WHERE status != 'success'"
     result = db.execute(f"SELECT * FROM runs {condition} ORDER BY id DESC LIMIT 1")
     row = result.fetchone()
     if row:
@@ -69,6 +71,13 @@ def refresh(path: Path, load: Callable[[str], dict]) -> dict:
     path.parent.mkdir(parents=True, exist_ok=True)
     with duckdb.connect(str(path)) as db:
         db.execute(SCHEMA)
+        # DuckDB has granted this process the writer lock. Any previous writer
+        # left a durable attempt but did not commit its publication transaction.
+        db.execute("""
+            UPDATE runs SET status = 'interrupted', reason = 'Writer stopped before commit',
+                inserted = 0, updated = 0
+            WHERE status = 'running'
+        """)
         run_id = db.execute(
             "INSERT INTO runs (started, status) VALUES (?, 'running') RETURNING id", [now()]
         ).fetchone()[0]
@@ -88,7 +97,7 @@ def refresh(path: Path, load: Callable[[str], dict]) -> dict:
                 db.rollback()
                 raise
         except (Exception, KeyboardInterrupt) as exc:
-            reason = str(exc) or type(exc).__name__
+            reason = str(exc) if isinstance(exc, (ValueError, OSError)) else type(exc).__name__
             failed = int(key is not None)
             db.execute("""
                 UPDATE runs SET status = 'failed', finished = ?, checked = ?, inserted = 0,

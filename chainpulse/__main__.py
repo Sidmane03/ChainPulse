@@ -66,6 +66,7 @@ def main(argv=None):
                 run = refresh(path, load_demo().__getitem__)
             print_run(run)
             if run["status"] != "success":
+                print("No changes committed. Check status and retry the same command.", file=sys.stderr)
                 return 1
             print("IDs:", " ".join(IDS))
             return 0
@@ -83,6 +84,10 @@ def main(argv=None):
                 print(f"Last success: #{success['id']} at {success['finished']}")
             else:
                 print("No complete import.")
+            failure = latest(db, success=False)
+            if failure and failure["id"] != attempt["id"]:
+                print("Last unsuccessful run:")
+                print_run(failure)
             return 0
     except (duckdb.Error, OSError, ValueError) as exc:
         print(f"Cannot access sample: {clean(exc)}", file=sys.stderr)
