@@ -27,6 +27,15 @@ Use [individual lookups](https://google.github.io/osv.dev/get-v1-vulns/) for fiv
 - Use [HTTPX timeouts](https://www.python-httpx.org/advanced/timeouts/) as per-operation limits, not an overall wall-clock guarantee. [MockTransport](https://www.python-httpx.org/advanced/transports/#mock-transports) allows the live path to run offline under test. Fixed HTTPS origin, no redirects, bounded response bytes and escaped terminal output limit dependence on untrusted input.
 - Test with fresh temporary on-disk databases. Reopen after failures to prove persistence. Compare source records and counts across uninterrupted and recovered runs, excluding operational times and attempt IDs.
 
+## Package Legitimacy Audit
+
+| Package | Registry | Age | Downloads | Source Repo | slopcheck | Disposition |
+|---|---|---|---|---|---|---|
+| [duckdb 2.0.1](https://pypi.org/project/duckdb/2.0.1/) | PyPI | Unmeasured | Unmeasured | [duckdb/duckdb-python](https://github.com/duckdb/duckdb-python) | [OK] | Approved for planned install |
+| [httpx 0.29.0](https://pypi.org/project/httpx/0.29.0/) | PyPI | Unmeasured | Unmeasured | [encode/httpx](https://github.com/encode/httpx) | [OK] | Approved for planned install |
+
+Confirmed names against [DuckDB installation](https://duckdb.org/docs/stable/guides/python/install) and [HTTPX installation](https://www.python-httpx.org/), checked pip index and PyPI wheel metadata. Used isolated uvx slopcheck scan with the PyPI option for each package because this version supports JSON output on scan. Both returned OK with no flags. This checks identity signals only. Compatibility and functional tests await execution.
+
 ## Remaining limits
 
 Live data may change after selection. Keep fixtures frozen and attributed. A missing or invalid live record fails the batch. No attempt history can be guaranteed if the database itself cannot be opened or written. Return an explicit error in that case.
