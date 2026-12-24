@@ -14,8 +14,8 @@
 
 ### npm findings
 
-- [ ] **DATA-01** — Refresh the supported npm corpus and exclude withdrawn records from active results, including withdrawals that lose ecosystem metadata.
-- [ ] **DATA-02** — Group advisories by ID and explicit aliases while retaining original records and package-specific evidence. Keep merely related advisories separate.
+- [x] **DATA-01** — Refresh the supported npm corpus and exclude withdrawn records from active results, including withdrawals that lose ecosystem metadata.
+- [x] **DATA-02** — Group advisories by ID and explicit aliases while retaining original records and package-specific evidence. Keep merely related advisories separate.
 - [ ] **NPM-01** — Read local package-lock.json v3 registry versions, preserving scoped names, nested packages and distinct versions.
 - [ ] **NPM-02** — See which npm versions match explicit affected lists or supported ranges, including introduced and fixed boundaries.
 
@@ -86,8 +86,8 @@ Deferred candidates, each subject to a separate scope decision.
 | SYNC-01 | Phase 1 | Complete |
 | SYNC-02 | Phase 1 | Complete |
 | SYNC-03 | Phase 1 | Complete |
-| DATA-01 | Phase 2 | Pending |
-| DATA-02 | Phase 2 | Pending |
+| DATA-01 | Phase 2 | Complete |
+| DATA-02 | Phase 2 | Complete |
 | NPM-01 | Phase 2 | Pending |
 | NPM-02 | Phase 2 | Pending |
 | INTEL-01 | Phase 3 | Pending |

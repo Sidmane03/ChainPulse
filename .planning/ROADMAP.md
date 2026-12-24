@@ -47,7 +47,7 @@ The MVP moves from a small local advisory import to a dashboard that answers two
 
 **Requirements:** DATA-01, DATA-02, NPM-01, NPM-02
 
-**Plans:** 2 sequential plans
+**Plans:** 1/2 plans executed
 
 - [ ] [02-01 npm catalog and alias groups](phases/02-first-npm-project-report/02-01-PLAN.md)
 - [ ] [02-02 lockfile report and history](phases/02-first-npm-project-report/02-02-PLAN.md)
@@ -128,7 +128,7 @@ Extend the same project history to public or authorized MCP server and agentic A
 | Phase | Plans complete | Status | Completed |
 |---|---|---|---|
 | 1. Repeatable OSV import | 2/2 | Complete    | 2026-12-24 |
-| 2. First npm project report | 0/TBD | Not started | — |
+| 2. First npm project report | 1/2 | In Progress|  |
 | 3. Explainable triage | 0/TBD | Not started | — |
 | 4. PyPI and coverage | 0/TBD | Not started | — |
 | 5. Dashboard and project trends | 0/TBD | Not started | — |
