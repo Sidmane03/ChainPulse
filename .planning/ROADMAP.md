@@ -27,7 +27,7 @@ The MVP moves from a small local advisory import to a dashboard that answers two
 
 **Requirements:** SYNC-01, SYNC-02, SYNC-03
 
-**Plans:** 2 sequential plans awaiting approval
+**Plans:** 1/2 plans executed
 
 - [ ] Wave 1 · [01-01 Offline import and inspection](phases/01-repeatable-osv-import/01-01-PLAN.md) — Persist five records, replay changes and inspect saved evidence.
 - [ ] Wave 2 · [01-02 Live refresh and recovery](phases/01-repeatable-osv-import/01-02-PLAN.md) — Reuse the first plan's importer, isolate live data and prove retry behavior.
@@ -124,7 +124,7 @@ Extend the same project history to public or authorized MCP server and agentic A
 
 | Phase | Plans complete | Status | Completed |
 |---|---|---|---|
-| 1. Repeatable OSV import | 0/2 | Awaiting plan approval | — |
+| 1. Repeatable OSV import | 1/2 | In Progress|  |
 | 2. First npm project report | 0/TBD | Not started | — |
 | 3. Explainable triage | 0/TBD | Not started | — |
 | 4. PyPI and coverage | 0/TBD | Not started | — |

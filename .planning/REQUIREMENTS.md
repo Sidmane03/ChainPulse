@@ -8,8 +8,8 @@
 
 ### OSV refresh
 
-- [ ] **SYNC-01** — Import a documented npm OSV sample into a local store and inspect IDs, source links, available publication and modification dates, local collection time and run counts.
-- [ ] **SYNC-02** — Refresh changed records and repeat a run without creating duplicates or skipping equal timestamps.
+- [x] **SYNC-01** — Import a documented npm OSV sample into a local store and inspect IDs, source links, available publication and modification dates, local collection time and run counts.
+- [x] **SYNC-02** — Refresh changed records and repeat a run without creating duplicates or skipping equal timestamps.
 - [ ] **SYNC-03** — Resume an interrupted refresh without losing the last successful checkpoint or hiding failures.
 
 ### npm findings
@@ -83,8 +83,8 @@ Deferred candidates, each subject to a separate scope decision.
 
 | Requirement | Phase | Status |
 |---|---|---|
-| SYNC-01 | Phase 1 | Pending |
-| SYNC-02 | Phase 1 | Pending |
+| SYNC-01 | Phase 1 | Complete |
+| SYNC-02 | Phase 1 | Complete |
 | SYNC-03 | Phase 1 | Pending |
 | DATA-01 | Phase 2 | Pending |
 | DATA-02 | Phase 2 | Pending |
