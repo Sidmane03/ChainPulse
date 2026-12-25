@@ -1,6 +1,6 @@
 # ChainPulse
 
-Check versions recorded in an npm v3 lockfile against a local OSV catalog. Each finding links to the source and shows why the version matched. A match establishes what the lockfile records. It cannot establish runtime reachability or compromise.
+Check an npm v3 lockfile, exact Python pins, or both against local OSV catalogs. Each finding links to the source and shows why the version matched. An input records a dependency version. It cannot establish installation, runtime reachability or compromise.
 
 ## Run locally
 
@@ -12,7 +12,7 @@ python -m venv .venv
 $py = ".\.venv\Scripts\python.exe"
 ```
 
-Existing installations should repeat the pip install command to pick up the SemVer comparator and CVSS calculator. In a new terminal set `$py` again or use the interpreter path directly.
+Existing installations should repeat the pip install command to pick up the Python `packaging` library. In a new terminal set `$py` again or use the interpreter path directly. Install only ChainPulse's own dependencies. The scanner never installs packages from the input files.
 
 ## Check a project
 
@@ -33,6 +33,42 @@ For current npm coverage, refresh the public [OSV npm archive](https://storage.g
 ```
 
 Only `npm-refresh` contacts OSV in this workflow. It checks the saved ETag and rebuilds the catalog when the snapshot changes. The initial archive was about 226 MB. Allow a few GB of free disk space while rebuilding. An existing download can be used with `npm-refresh --archive path/to/all.zip`. Use a complete, trusted npm export. A valid subset would replace the entire catalog. Failed imports retain the previous catalog. Withdrawn and absent records no longer contribute to active findings.
+
+### Check Python or a mixed project
+
+Try the synthetic example offline. It creates disposable catalogs, feeds and history in a temporary directory. Expect two findings for the same name across ecosystems, one for a Python prerelease, then zero at the fixed boundary. Adding an unsupported constraint still produces zero findings but makes coverage incomplete.
+
+```powershell
+& $py -m examples.coverage_demo
+```
+
+For current data, refresh the [OSV PyPI export](https://storage.googleapis.com/osv-vulnerabilities/PyPI/all.zip) independently. Refresh KEV and EPSS as above for ranking. Mixed scans also use the npm catalog.
+
+```powershell
+& $py -m chainpulse pypi-refresh
+& $py -m chainpulse scan requirements.txt
+& $py -m chainpulse scan --requirements path/to/pins.txt --json
+& $py -m chainpulse scan path/to/package-lock.json --requirements path/to/requirements.txt --project my-app
+```
+
+Only the refresh commands contact public sources. For an offline import, use `pypi-refresh --archive path/to/all.zip` with a trusted complete PyPI export. Each ecosystem has its own replaceable DuckDB file and independent alias groups. A successful unchanged HTTP check advances the last check time while preserving collection time. Refresh one writer per catalog at a time.
+
+ChainPulse reads plain `name==version` lines in UTF-8. Blank lines and comments are ignored. [Python packaging](https://packaging.pypa.io/en/stable/utils.html) normalizes names, so `Demo.Lib` and `demo_lib` match `demo-lib`. The report keeps the recorded version spelling and line numbers. [Python version ordering](https://packaging.python.org/en/latest/specifications/version-specifiers/) applies to listed versions and OSV ECOSYSTEM ranges. For example, `2.0rc1` precedes a fix at `2.0.0`, while `2.0` equals that boundary. npm uses its own SemVer rules.
+
+The scanner skips ranges, wildcards, extras, markers, editable installs, URLs, includes, options and multiline requirements. It reports line numbers and reasons without echoing skipped Python lines. It never follows includes or infers unlisted dependencies. A pin describes a recorded version, even if the full file could not be installed.
+
+### Read coverage before interpreting zero findings
+
+Each ecosystem has its own `coverage_counts` in JSON. Repeated occurrences of the same normalized name and recorded version share an observation. The three version counts sum to `versions`. Skips count rejected input entries separately.
+
+| Count | Meaning |
+|---|---|
+| Checked | ChainPulse could evaluate the recorded version against the snapshot. |
+| Uncertain | Some evidence could not be evaluated, such as a Git commit range. Confirmed matches still appear. |
+| Unchecked | The ecosystem catalog was unavailable. |
+| Skipped | A lockfile entry or Python line was unsupported. |
+
+Read `incomplete` and source warnings alongside counts. A failed refresh retains the last good catalog with a warning. An OSV check older than 48 hours, no supported versions in a supplied file, skipped entries or unresolved evidence also mark the report incomplete. Mixed scans keep usable findings when one catalog is unavailable. With no readable catalog for any requested ecosystem, the command exits nonzero without saving an empty scan.
 
 ### Which findings come first?
 
@@ -76,7 +112,7 @@ Each refresh validates the input before replacing its own DuckDB file in `.chain
 
 Each scan appends a JSON snapshot to the `scans` table in `.chainpulse/history.duckdb`. It includes the absolute input path, observation time, project identifier and type, catalog metadata, package versions, dependency paths, skipped entries and findings. Registry URLs from the input are omitted. Keep reports private. Use a consistent `--project` value across directory moves. Otherwise the project ID derives from the lockfile's parent directory.
 
-The replaceable catalog is `.chainpulse/npm.duckdb`. All local databases are ignored by Git. Run from the repository root to reuse the same stores. The data comes from [OSV and its upstream contributors](https://google.github.io/osv.dev/data/). Consult their respective licenses before redistributing records.
+The replaceable catalogs are `.chainpulse/npm.duckdb` and `.chainpulse/pypi.duckdb`. The `inputs` and `catalogs` fields preserve per-ecosystem provenance. The legacy `input` and `catalog` fields refer to the primary file, which is the npm lockfile in a mixed scan. Keep the same `--project` value when combining files from different directories. All local databases are ignored by Git. Run from the repository root to reuse the same stores. The data comes from [OSV and its upstream contributors](https://google.github.io/osv.dev/data/). Consult their respective licenses before redistributing records.
 
 ## Phase 1 sample importer
 
