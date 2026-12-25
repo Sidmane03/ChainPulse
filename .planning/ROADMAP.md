@@ -103,7 +103,7 @@ The MVP moves from a small local advisory import to a dashboard that answers two
 
 **Requirements:** UI-01, UI-02, UI-03, HIST-01, HIST-02, DEMO-01
 
-**Plans:** 0/2 plans complete
+**Plans:** 1/2 plans executed
 
 - [ ] Wave 1 · [05-01 History and offline example](phases/05-dashboard-and-project-trends/05-01-PLAN.md)
 - [ ] Wave 2 · [05-02 Local dashboard](phases/05-dashboard-and-project-trends/05-02-PLAN.md) depends on 05-01.
@@ -134,4 +134,4 @@ Extend the same project history to public or authorized MCP server and agentic A
 | 2. First npm project report | 2/2 | Complete    | 2026-12-24 |
 | 3. Explainable triage | 2/2 | Complete    | 2026-12-25 |
 | 4. PyPI and coverage | 2/2 | Complete    | 2026-12-25 |
-| 5. Dashboard and project trends | 0/TBD | Not started | — |
+| 5. Dashboard and project trends | 1/2 | In Progress|  |
