@@ -53,6 +53,7 @@ def match(version, affected, *, range_type, parse):
         return None, "invalid version evidence"
     warning = None if versions or ranges else "missing version evidence"
     parsed = parse(version)
+    evidence = {}
     for listed in versions:
         if not isinstance(listed, str):
             warning = "malformed version list"
@@ -60,7 +61,8 @@ def match(version, affected, *, range_type, parse):
         try:
             candidate = parse(listed)
             if listed == version or (range_type == "ECOSYSTEM" and parsed == candidate):
-                return {"listed": listed}, None
+                evidence["listed"] = listed
+                break
         except ValueError:
             warning = "invalid listed version"
     for interval in ranges:
@@ -73,7 +75,7 @@ def match(version, affected, *, range_type, parse):
         events = interval.get("events", [])
         try:
             if in_range(parsed, events, parse):
-                return {"events": events}, None
+                return {**evidence, "events": events}, None
         except (TypeError, ValueError):
             warning = f"invalid or ambiguous {range_type} events"
-    return None, warning
+    return (evidence, None) if evidence else (None, warning)

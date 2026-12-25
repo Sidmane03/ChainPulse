@@ -197,7 +197,7 @@ def lines(report):
             for evidence in source["matches"]:
                 if "listed" in evidence:
                     yield f"    Listed version {evidence['listed']}"
-                else:
+                if "events" in evidence:
                     yield "    " + ", ".join(f"{k} {v}" for event in evidence["events"]
                                              for k, v in event.items())
     for item in report["dependencies"]:
