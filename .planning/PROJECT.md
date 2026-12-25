@@ -20,10 +20,11 @@ A developer can identify which of their dependencies to investigate first and se
 
 - [x] Phase 4 — Check exact Python pins alone or with npm and distinguish checked, uncertain, unchecked and skipped input. [Verification](phases/04-pypi-and-coverage/04-VERIFICATION.md)
 
+- [x] Phase 5 — Filter ranked findings, inspect evidence and compare complete scans in a local dashboard. Reproduce an offline example with a skipped scan between two complete observations. [Verification](phases/05-dashboard-and-project-trends/05-VERIFICATION.md)
+
 ### Active
 
-- [ ] Let developers filter and inspect ranked findings for a local project in a dashboard and compare results across scans.
-- [ ] Demonstrate each capability with meaningful tests, reproducible examples and short explanations of significant choices.
+All five increments are verified. Review the dashboard with the developer before defining the next milestone.
 
 ### Out of Scope
 
@@ -33,7 +34,7 @@ A developer can identify which of their dependencies to investigate first and se
 
 ## Context
 
-The local Python CLI checks npm v3 lockfiles and exact requirements.txt pins, ranks matches and saves dated reports with per-ecosystem coverage. Independent OSV, KEV and EPSS snapshots keep scans offline. See the [quick start](../README.md) for the synthetic ranking and coverage examples. The MVP dashboard will expose priority and coverage across scans.
+The local dashboard and Python CLI check npm v3 lockfiles and exact requirements.txt pins, rank matches and save dated reports with per-ecosystem coverage. Independent OSV, KEV and EPSS snapshots keep scans offline. See the [quick start](../README.md) for a walkthrough of ranked evidence and scan history.
 
 ## Post-MVP direction
 
@@ -63,14 +64,14 @@ These fields serve the MVP's project history directly. Defer repository polling,
 
 | Decision | Rationale | Outcome |
 |---|---|---|
-| Local dashboard with filters and ranked findings | Gives developers a complete triage workflow and a demonstrable portfolio result | Selected |
+| Local dashboard with filters and ranked findings | Gives developers a complete triage workflow and a demonstrable portfolio result | Validated in Phase 5 |
 | npm before PyPI, both in MVP | Separate snapshots and version rules keep same-name packages distinct. Python packaging handles name normalization and PEP 440 ordering. | Validated in Phase 4 |
 | Python, HTTPX and one DuckDB file per mode | The sample and live data remain isolated without a database service | Validated in Phase 1 |
 | Use OSV including OpenSSF, plus CISA KEV and FIRST EPSS | Avoid a separate OpenSSF importer unless coverage checks justify it. See [OSV data sources](https://google.github.io/osv.dev/data/) | Validated in Phase 3 |
 | Rank each CVE independently and use the highest-ranked candidate | Keep likelihood and severity tied to the same evidence. Use the cvss library for versioned vector scoring. | Validated in Phase 3 |
-| Store local project scan history | Show trends from actual project findings without a scheduling service | Selected |
+| Store local project scan history | Show trends from actual project findings without a scheduling service | Validated in Phase 5 |
 | Preserve timestamped evidence across project types | Support later comparisons with newly published reports without adding MCP functionality to the MVP | Selected |
-| Add FastAPI, Next.js and Tailwind CSS when the dashboard needs them | Keep UI dependencies out of early pipeline work | Proposed |
+| Serve local browser assets with the Python standard library | Reuse the scanner and embedded store without a second runtime or build process | Validated in Phase 5 |
 | Defer PostgreSQL, Parquet and GitHub Actions | Reconsider for concurrent writers, portable history and automated reporting respectively | Proposed |
 
 ## Evolution
@@ -80,4 +81,4 @@ At each phase transition, review active requirements against evidence, record va
 At each milestone, reassess the core value, review all sections and exclusions, and update the context to reflect what shipped.
 
 ---
-*Last updated 2026-12-25 after Phase 4 verification.*
+*Last updated 2026-12-25 after Phase 5 verification.*

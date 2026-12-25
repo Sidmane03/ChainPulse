@@ -14,7 +14,7 @@ The MVP moves from a small local advisory import to a dashboard that answers two
 - [x] **Phase 2: First npm project report** — Identify affected npm versions recorded in a local lockfile. (completed 2026-12-24)
 - [x] **Phase 3: Explainable triage** — Decide which npm findings need attention first and understand why. (completed 2026-12-25)
 - [x] **Phase 4: PyPI and coverage** — Analyze pinned Python dependencies alongside npm and see what was checked. (completed 2026-12-25)
-- [ ] **Phase 5: Dashboard and project trends** — Triage a local project and see how its findings changed across scans.
+- [x] **Phase 5: Dashboard and project trends** — Triage a local project and see how its findings changed across scans. (completed 2026-12-25)
 
 ## Phase Details
 
@@ -103,10 +103,10 @@ The MVP moves from a small local advisory import to a dashboard that answers two
 
 **Requirements:** UI-01, UI-02, UI-03, HIST-01, HIST-02, DEMO-01
 
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 
-- [ ] Wave 1 · [05-01 History and offline example](phases/05-dashboard-and-project-trends/05-01-PLAN.md)
-- [ ] Wave 2 · [05-02 Local dashboard](phases/05-dashboard-and-project-trends/05-02-PLAN.md) depends on 05-01.
+- [x] Wave 1 · [05-01 History and offline example](phases/05-dashboard-and-project-trends/05-01-PLAN.md)
+- [x] Wave 2 · [05-02 Local dashboard](phases/05-dashboard-and-project-trends/05-02-PLAN.md) depends on 05-01.
 
 **Success Criteria**
 
@@ -134,4 +134,4 @@ Extend the same project history to public or authorized MCP server and agentic A
 | 2. First npm project report | 2/2 | Complete    | 2026-12-24 |
 | 3. Explainable triage | 2/2 | Complete    | 2026-12-25 |
 | 4. PyPI and coverage | 2/2 | Complete    | 2026-12-25 |
-| 5. Dashboard and project trends | 1/2 | In Progress|  |
+| 5. Dashboard and project trends | 2/2 | Complete    | 2026-12-25 |

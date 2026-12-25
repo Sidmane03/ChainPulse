@@ -35,12 +35,12 @@
 
 ### Local dashboard
 
-- [ ] **UI-01** — Open a local project report with ranked findings, input coverage and the last successful source refreshes.
-- [ ] **UI-02** — Filter findings by ecosystem, priority, KEV status and malicious package indicator, then clear filters.
-- [ ] **UI-03** — Inspect the version recorded in the input, affected range or list, advisory links, priority reasons and any source-reported fixed version.
-- [ ] **HIST-01** — Retain dated project snapshots of observed versions and findings. Show counts by priority over completed scans.
-- [ ] **HIST-02** — Compare consecutive complete scans to show new, persistent and no-longer-observed findings. Keep incomplete scans out of this comparison.
-- [ ] **DEMO-01** — Reproduce an end-to-end report from documented sample inputs and frozen public or synthetic data offline, without credentials or an LLM.
+- [x] **UI-01** — Open a local project report with ranked findings, input coverage and the last successful source refreshes.
+- [x] **UI-02** — Filter findings by ecosystem, priority, KEV status and malicious package indicator, then clear filters.
+- [x] **UI-03** — Inspect the version recorded in the input, affected range or list, advisory links, priority reasons and any source-reported fixed version.
+- [x] **HIST-01** — Retain dated project snapshots of observed versions and findings. Show counts by priority over completed scans.
+- [x] **HIST-02** — Compare consecutive complete scans to show new, persistent and no-longer-observed findings. Keep incomplete scans out of this comparison.
+- [x] **DEMO-01** — Reproduce an end-to-end report from documented sample inputs and frozen public or synthetic data offline, without credentials or an LLM.
 
 ## Acceptance Criteria
 
@@ -98,11 +98,11 @@ Deferred candidates, each subject to a separate scope decision.
 | PYPI-01 | Phase 4 | Complete |
 | PYPI-02 | Phase 4 | Complete |
 | COVER-01 | Phase 4 | Complete |
-| UI-01 | Phase 5 | Pending |
-| UI-02 | Phase 5 | Pending |
-| UI-03 | Phase 5 | Pending |
-| HIST-01 | Phase 5 | Pending |
-| HIST-02 | Phase 5 | Pending |
-| DEMO-01 | Phase 5 | Pending |
+| UI-01 | Phase 5 | Complete |
+| UI-02 | Phase 5 | Complete |
+| UI-03 | Phase 5 | Complete |
+| HIST-01 | Phase 5 | Complete |
+| HIST-02 | Phase 5 | Complete |
+| DEMO-01 | Phase 5 | Complete |
 
 **Coverage** — 21 MVP requirements mapped once across five phases. No deferred features are included.
