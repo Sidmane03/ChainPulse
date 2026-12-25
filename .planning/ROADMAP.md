@@ -69,7 +69,7 @@ The MVP moves from a small local advisory import to a dashboard that answers two
 
 **Requirements:** INTEL-01, INTEL-02, INTEL-03, RISK-01, RISK-02
 
-**Plans:** TBD
+**Plans:** 1/2 plans executed
 
 **Success Criteria**
 
@@ -129,6 +129,6 @@ Extend the same project history to public or authorized MCP server and agentic A
 |---|---|---|---|
 | 1. Repeatable OSV import | 2/2 | Complete    | 2026-12-24 |
 | 2. First npm project report | 2/2 | Complete    | 2026-12-24 |
-| 3. Explainable triage | 0/TBD | Not started | — |
+| 3. Explainable triage | 1/2 | In Progress|  |
 | 4. PyPI and coverage | 0/TBD | Not started | — |
 | 5. Dashboard and project trends | 0/TBD | Not started | — |
