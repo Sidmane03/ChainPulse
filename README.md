@@ -12,7 +12,7 @@ python -m venv .venv
 $py = ".\.venv\Scripts\python.exe"
 ```
 
-Existing installations should repeat the pip install command to pick up the SemVer comparator. In a new terminal set `$py` again or use the interpreter path directly.
+Existing installations should repeat the pip install command to pick up the SemVer comparator and CVSS calculator. In a new terminal set `$py` again or use the interpreter path directly.
 
 ## Check a project
 
@@ -26,11 +26,44 @@ For current npm coverage, refresh the public [OSV npm archive](https://storage.g
 
 ```powershell
 & $py -m chainpulse npm-refresh
+& $py -m chainpulse kev-refresh
+& $py -m chainpulse epss-refresh
 & $py -m chainpulse scan examples/package-lock.json
 & $py -m chainpulse scan examples/package-lock.json --project example --json
 ```
 
 Only `npm-refresh` contacts OSV in this workflow. It checks the saved ETag and rebuilds the catalog when the snapshot changes. The initial archive was about 226 MB. Allow a few GB of free disk space while rebuilding. An existing download can be used with `npm-refresh --archive path/to/all.zip`. Use a complete, trusted npm export. A valid subset would replace the entire catalog. Failed imports retain the previous catalog. Withdrawn and absent records no longer contribute to active findings.
+
+### Which findings come first?
+
+Read the priority and reason above each advisory. The labels describe the order for investigating recorded versions. The evidence cannot tell you whether the package ran or whether your project was compromised.
+
+| Priority in order | Why it appears here |
+|---|---|
+| Malicious | A matching [OpenSSF](https://github.com/ossf/malicious-packages) MAL report via OSV, even without a CVE. |
+| Known exploited | CISA lists a matching vulnerability identifier (CVE) in its [Known Exploited Vulnerabilities catalog](https://github.com/cisagov/kev-data). |
+| High | [FIRST EPSS](https://www.first.org/epss/) estimates at least a 10% chance of exploitation in the wild over the next 30 days. |
+| Medium | EPSS is at least 1% and below 10%. |
+| Review | Likelihood is unknown. Inspect the advisory before moving to low-likelihood findings. |
+| Low | EPSS is below 1%. A low estimate still warrants review. |
+
+The 10% and 1% boundaries are ChainPulse policy choices. They let severity decide between similar likelihoods. Under `triage-v1`, higher [CVSS](https://www.first.org/cvss/user-guide) severity wins within a likelihood band, then higher exact EPSS. Missing scores sort after known values within that comparison. Package, version and group ID settle ties alphabetically. Within KEV, severity precedes exact likelihood. Within malicious reports, the same remaining rules apply.
+
+Each CVE is ranked separately. The best-ranked CVE drives its group, and the report shows the other candidates too. Only matching records contribute scores. A package-specific CVSS vector takes precedence over record-level severity. ChainPulse uses [cvss](https://pypi.org/project/cvss/) to read vectors, preferring v4.0, then 3.1, 3.0 and 2.0, then the highest score for that version. JSON preserves vectors and sources. Unknown and numeric zero are distinct. EPSS describes a CVE across the population, so the percentage does not estimate your project's chance of compromise.
+
+### Reproduce a priority change offline
+
+```powershell
+& $py -m examples.triage_demo
+```
+
+This temporary, synthetic example leaves your databases untouched. It replays the same four findings, checks the order and reasons, then changes just one score. A (35%, severity 6.5) starts ahead of B (0.2%, severity 9.8). Raising B to 34% puts both in the high band, so B moves ahead on severity. The malicious report and KEV entry stay first and second. The original five-record `--demo` stays isolated from live feeds and shows unknown enrichment.
+
+### Refresh and recovery
+
+The two new commands download the complete public [CISA JSON mirror](https://github.com/cisagov/kev-data) and [FIRST daily CSV](https://www.first.org/epss/data.html) independently. Scans read only local snapshots. To import trusted complete exports offline, use `kev-refresh --file path/to/kev.json` or `epss-refresh --file path/to/scores.csv.gz` (plain CSV also works). A valid subset can replace a full snapshot. Run one refresh per feed at a time.
+
+Each refresh validates the input before replacing its own DuckDB file in `.chainpulse`. A failed command returns nonzero. Retry the same command. Scans display the previous snapshot with a warning, or unknown if none exists. A missing KEV entry means “not listed” only in a readable snapshot. An absent EPSS row has unknown likelihood. Source dates and local collection times are separate. After 48 hours, ChainPulse warns about old EPSS scores or a KEV copy that has not been refreshed. A feed warning on a scan with CVEs marks it incomplete. Inspect `feeds`, `policy`, and each finding's `driver`, `evidence`, `reason` and `sources` in JSON. Refreshes leave previously saved scans unchanged.
 
 ### Interpreting results
 
