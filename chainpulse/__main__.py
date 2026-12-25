@@ -49,6 +49,10 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command")
     catalog = commands.add_parser("npm-refresh", help="Replace the npm advisory catalog from OSV")
     catalog.add_argument("--archive", type=Path, help="Use a local OSV npm all.zip instead")
+    for feed, title in (("kev", "CISA KEV JSON"), ("epss", "FIRST EPSS CSV or CSV.gz")):
+        command = commands.add_parser(f"{feed}-refresh", help=f"Refresh {title}")
+        command.add_argument("--file", type=Path, help=f"Import a complete local {title}")
+        command.set_defaults(feed=feed)
     scan = commands.add_parser("scan", help="Check local package-lock.json v3 against saved data")
     scan.add_argument("lockfile", type=Path)
     scan.add_argument("--demo", action="store_true", help="Use the bundled five advisories")
@@ -62,6 +66,16 @@ def main(argv=None):
     for command in (sync, status, detail):
         command.add_argument("--live", action="store_true", help="Use the separate OSV live store")
     args = parser.parse_args(argv)
+    if hasattr(args, "feed"):
+        from .feeds import refresh as refresh_feed
+        try:
+            meta = refresh_feed(args.feed, args.file)
+        except (duckdb.Error, OSError, ValueError) as exc:
+            print(f"{args.feed.upper()} refresh failed: {clean(exc)}", file=sys.stderr)
+            return 1
+        print(f"{args.feed.upper()} | {meta['count']} CVEs | snapshot {clean(meta['date'])}"
+              f" | collected {meta['collected']} | {meta['source']}")
+        return 0
     if args.command == "scan":
         from . import report
         try:
