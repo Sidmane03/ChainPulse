@@ -1,4 +1,4 @@
-"""Refresh OSV advisories and inspect local npm dependencies."""
+"""Refresh OSV advisories and inspect local npm and PyPI dependencies."""
 
 import argparse
 import json
@@ -47,8 +47,10 @@ def show(db, key):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command")
-    catalog = commands.add_parser("npm-refresh", help="Replace the npm advisory catalog from OSV")
-    catalog.add_argument("--archive", type=Path, help="Use a local OSV npm all.zip instead")
+    for ecosystem in ("npm", "PyPI"):
+        catalog = commands.add_parser(f"{ecosystem.lower()}-refresh", help=f"Refresh OSV {ecosystem}")
+        catalog.add_argument("--archive", type=Path, help=f"Use a local OSV {ecosystem} all.zip instead")
+        catalog.set_defaults(ecosystem=ecosystem)
     for feed, title in (("kev", "CISA KEV JSON"), ("epss", "FIRST EPSS CSV or CSV.gz")):
         command = commands.add_parser(f"{feed}-refresh", help=f"Refresh {title}")
         command.add_argument("--file", type=Path, help=f"Import a complete local {title}")
@@ -89,15 +91,16 @@ def main(argv=None):
         except (duckdb.Error, OSError, TypeError, ValueError, RecursionError) as exc:
             print(f"Scan failed: {clean(exc)}", file=sys.stderr)
             return 1
-    if args.command == "npm-refresh":
+    if hasattr(args, "ecosystem"):
         from .catalog import refresh_catalog
         try:
-            meta = refresh_catalog(args.archive)
+            meta = refresh_catalog(args.archive, ecosystem=args.ecosystem)
         except (duckdb.Error, OSError, ValueError) as exc:
             print(f"Catalog refresh failed: {clean(exc)}", file=sys.stderr)
             return 1
         state = "unchanged" if meta.get("unchanged") else "published"
-        print(f"OSV npm catalog {state} | {meta['source']} | {meta['collected']}")
+        print(f"OSV {args.ecosystem} catalog {state} | {meta['source']} | collected {meta['collected']}"
+              f" | checked {meta['checked']}")
         print(f"active={meta['active']} withdrawn={meta['withdrawn']}")
         return 0
     mode = "live" if args.live else "demo"

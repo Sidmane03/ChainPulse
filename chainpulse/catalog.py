@@ -1,4 +1,4 @@
-"""Build a replaceable npm index. Never extract paths supplied by a ZIP."""
+"""Build independent OSV indexes. Never extract paths supplied by a ZIP."""
 
 import csv
 import json
@@ -8,11 +8,14 @@ from pathlib import Path
 
 import duckdb
 import httpx
+from packaging.utils import canonicalize_name
 
 from .store import now
 
 EXPORT = "https://storage.googleapis.com/osv-vulnerabilities/npm/all.zip"
 CATALOG = Path(".chainpulse/npm.duckdb")
+CATALOGS = {"npm": CATALOG, "PyPI": Path(".chainpulse/pypi.duckdb")}
+EXPORTS = {"npm": EXPORT, "PyPI": "https://storage.googleapis.com/osv-vulnerabilities/PyPI/all.zip"}
 MAX_ARCHIVE = 512 * 1024 * 1024
 
 
@@ -33,18 +36,23 @@ def alias_groups(records):
     return {key: root(key) for key in parents}
 
 
-def npm_entries(record):
+def entries(record, ecosystem):
     for item in record.get("affected", []):
         if not isinstance(item, dict) or not isinstance(item.get("package", {}), dict):
             raise TypeError("Malformed affected entry")
         pkg = item.get("package", {})
-        if pkg.get("ecosystem") == "npm":
+        if pkg.get("ecosystem") == ecosystem:
             if not isinstance(pkg.get("name"), str) or not pkg["name"]:
-                raise ValueError("Missing npm package name")
-            yield pkg["name"], item
+                raise ValueError(f"Missing {ecosystem} package name")
+            name = pkg["name"]
+            yield canonicalize_name(name) if ecosystem == "PyPI" else name, item
 
 
-def _stage(archive, folder):
+def npm_entries(record):
+    return entries(record, "npm")
+
+
+def _stage(archive, folder, ecosystem):
     """Use bulk loading instead of issuing hundreds of thousands of inserts."""
     seen = set()
     links = []
@@ -70,9 +78,9 @@ def _stage(archive, folder):
             if record.get("withdrawn"):
                 withdrawn += 1
                 continue
-            names = {name for name, _ in npm_entries(record)}
+            names = {name for name, _ in entries(record, ecosystem)}
             if not names:
-                raise ValueError(f"No active npm package for {key}")
+                raise ValueError(f"No active {ecosystem} package for {key}")
             aliases = record.get("aliases", [])
             if not isinstance(aliases, list) or not all(isinstance(a, str) and a for a in aliases):
                 raise ValueError("Invalid OSV aliases")
@@ -88,14 +96,16 @@ def _stage(archive, folder):
     return len(seen) - withdrawn, withdrawn
 
 
-def _build(archive, folder, source, etag):
+def _build(archive, folder, source, etag, ecosystem):
     if archive.stat().st_size > MAX_ARCHIVE:
         raise ValueError("OSV archive exceeds 512 MiB")
     try:
-        active, withdrawn = _stage(archive, folder)
+        active, withdrawn = _stage(archive, folder, ecosystem)
     except (zipfile.BadZipFile, NotImplementedError, RuntimeError, TypeError, RecursionError) as exc:
-        raise ValueError("Invalid OSV npm archive") from exc
-    meta = {"source": source, "etag": etag, "collected": now(),
+        raise ValueError(f"Invalid OSV {ecosystem} archive") from exc
+    collected = now()
+    meta = {"source": source, "etag": etag, "collected": collected, "checked": collected,
+            "ecosystem": ecosystem,
             "active": active, "withdrawn": withdrawn}
     with duckdb.connect(str(folder / "catalog.duckdb")) as db:
         db.execute("SET threads=2")
@@ -120,23 +130,38 @@ def metadata(db):
     return json.loads(row[0])
 
 
-def refresh_catalog(archive=None, *, path=CATALOG, transport=None):
+def refresh_catalog(archive=None, *, ecosystem="npm", path=None, transport=None):
+    path = path or CATALOGS[ecosystem]
     path.parent.mkdir(parents=True, exist_ok=True)
+    marker = path.with_suffix(".pending")
+    marker.write_text(now(), encoding="ascii")
+    result = _refresh(archive, ecosystem, path, transport)
+    marker.unlink()
+    return result
+
+
+def _refresh(archive, ecosystem, path, transport):
+    url = EXPORTS[ecosystem]
     with tempfile.TemporaryDirectory(dir=path.parent) as temp:
         folder = Path(temp)
         if archive is not None:
-            meta = _build(Path(archive), folder, "local archive", None)
+            meta = _build(Path(archive), folder, "local archive", None, ecosystem)
         else:
             previous = {}
             if path.exists():
                 with duckdb.connect(str(path), read_only=True) as db:
                     previous = metadata(db)
-            headers = {"If-None-Match": previous["etag"]} if previous.get("etag") else {}
-            download = folder / "npm.zip"
+            headers = {}
+            if previous.get("source") == url and previous.get("etag"):
+                headers["If-None-Match"] = previous["etag"]
+            download = folder / "all.zip"
             try:
                 with (httpx.Client(timeout=30, transport=transport) as client,
-                      client.stream("GET", EXPORT, headers=headers) as response):
+                      client.stream("GET", url, headers=headers) as response):
                     if response.status_code == 304 and headers:
+                        previous["checked"] = now()
+                        with duckdb.connect(str(path)) as db:
+                            db.execute("UPDATE snapshot SET metadata = ?", [json.dumps(previous)])
                         return previous | {"unchanged": True}
                     if response.status_code != 200:
                         raise ValueError(f"OSV export returned HTTP {response.status_code}")
@@ -148,7 +173,7 @@ def refresh_catalog(archive=None, *, path=CATALOG, transport=None):
                     etag = response.headers.get("etag")
             except httpx.HTTPError as exc:
                 raise ValueError(f"OSV download failed ({type(exc).__name__})") from exc
-            meta = _build(download, folder, EXPORT, etag)
+            meta = _build(download, folder, url, etag, ecosystem)
         (folder / "catalog.duckdb").replace(path)
         return meta
 
