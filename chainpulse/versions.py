@@ -31,6 +31,8 @@ def in_range(version, events: list, parse) -> bool:
     if not introduced:
         raise ValueError("range lacks introduced event")
     changes.sort(key=lambda pair: pair[0])
+    if not active and changes[0][1] != "introduced":
+        raise ValueError("closing boundary before introduction")
     for (left, kind), (right, other) in pairwise(changes):
         if left == right and kind != other:
             raise ValueError("ambiguous interval boundary")
@@ -56,13 +58,17 @@ def match(version, affected, *, range_type, parse):
             warning = "malformed version list"
             continue
         try:
-            if listed == version or (range_type == "ECOSYSTEM" and parsed == parse(listed)):
+            candidate = parse(listed)
+            if listed == version or (range_type == "ECOSYSTEM" and parsed == candidate):
                 return {"listed": listed}, None
         except ValueError:
             warning = "invalid listed version"
     for interval in ranges:
         if not isinstance(interval, dict) or interval.get("type") != range_type:
-            warning = "unsupported range type"
+            if isinstance(interval, dict) and interval.get("type") == "GIT":
+                warning = "unsupported range type GIT (a version pin cannot establish the commit)"
+            else:
+                warning = "unsupported range type"
             continue
         events = interval.get("events", [])
         try:

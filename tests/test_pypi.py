@@ -52,3 +52,6 @@ p==2 \\
             evidence, warning = module.match("1.0.0", {"ranges": [ambiguous]})
             self.assertIsNone(evidence)
             self.assertIn("ambiguous", str(warning))
+            reversed_bounds = {"type": kind, "events": [{"fixed": "1.0.0"}, {"introduced": "2.0.0"}]}
+            self.assertTrue(module.match("1.0.0", {"ranges": [reversed_bounds]})[1])
+            self.assertTrue(module.match("1.0.0", {"versions": ["?"]})[1])

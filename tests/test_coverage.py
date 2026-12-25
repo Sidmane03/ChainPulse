@@ -113,4 +113,4 @@ class CoverageTests(unittest.TestCase):
         for count in result["coverage_counts"].values():
             self.assertEqual(count, {"versions": 1, "checked": 0, "uncertain": 1,
                                      "unchecked": 0, "skipped": 0})
-        self.assertIn("unsupported range", "\n".join(report.lines(result)))
+        self.assertIn("unsupported range type GIT", "\n".join(report.lines(result)))
