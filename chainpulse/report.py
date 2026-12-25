@@ -124,7 +124,7 @@ def _analyze(ecosystem, path, demo):
     return meta, counts, observations, skipped, findings
 
 
-def scan(path: Path | None = None, *, requirements=None, project=None, demo=False):
+def scan(path: Path | None = None, *, requirements=None, project=None, demo=False, input_names=False):
     if path and path.name.lower() == "requirements.txt":
         if requirements:
             raise ValueError("Supply only one requirements file")
@@ -139,12 +139,13 @@ def scan(path: Path | None = None, *, requirements=None, project=None, demo=Fals
     if demo and requirements:
         raise ValueError("The limited --demo only covers npm. Use python -m examples.coverage_demo")
     primary = next(iter(inputs.values()))
+    # Temporary browser and fixture files have no durable absolute path.
+    references = {key: value.name if input_names else str(value) for key, value in inputs.items()}
     kind = "mixed" if len(inputs) > 1 else next(iter(inputs))
     report = {
         "scan_id": str(uuid4()), "observed_at": now(),
         "project_id": project or str(uuid5(NAMESPACE_URL, primary.parent.as_uri())),
-        "project_type": kind, "input": str(primary),
-        "inputs": {key: str(value) for key, value in inputs.items()},
+        "project_type": kind, "input": next(iter(references.values())), "inputs": references,
         "coverage": "limited demo" if demo else f"{kind} snapshot",
         "catalogs": {}, "coverage_counts": {}, "incomplete": demo,
         "dependencies": [], "skipped": [], "findings": [],
