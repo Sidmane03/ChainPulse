@@ -10,7 +10,7 @@ import duckdb
 import httpx
 
 from chainpulse.__main__ import main
-from chainpulse.feeds import lookup, refresh, URLS
+from chainpulse.feeds import URLS, lookup, refresh
 
 DATE = "2024-02-01T01:00:00Z"
 CVE = "CVE-2024-1234"
@@ -76,9 +76,19 @@ class FeedTests(unittest.TestCase):
             refresh("epss", self.file)
         self.assertEqual(lookup("epss", [CVE])[1], {CVE: 0.34})
 
+    def test_empty_metadata_is_unknown(self):
+        self.file.write_text(json.dumps(KEV))
+        refresh("kev", self.file)
+        with duckdb.connect(".chainpulse/kev.duckdb") as db:
+            db.execute("DELETE FROM snapshot")
+        meta, values = lookup("kev", [CVE])
+        self.assertIsNone(meta["date"])
+        self.assertIn("Unreadable", str(meta["warnings"]))
+        self.assertFalse(values)
+
     def test_reject_unexpected_redirect_or_http_error(self):
         for status in (302, 503):
-            transport = httpx.MockTransport(lambda req: httpx.Response(
+            transport = httpx.MockTransport(lambda req, status=status: httpx.Response(
                 status, headers={"location": "https://unrelated.invalid/"}))
             with self.assertRaises(ValueError):
                 refresh("epss", transport=transport)

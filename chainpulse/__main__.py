@@ -70,7 +70,7 @@ def main(argv=None):
         from .feeds import refresh as refresh_feed
         try:
             meta = refresh_feed(args.feed, args.file)
-        except (duckdb.Error, OSError, ValueError) as exc:
+        except (duckdb.Error, OSError, TypeError, ValueError) as exc:
             print(f"{args.feed.upper()} refresh failed: {clean(exc)}", file=sys.stderr)
             return 1
         print(f"{args.feed.upper()} | {meta['count']} CVEs | snapshot {clean(meta['date'])}"

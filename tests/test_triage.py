@@ -6,12 +6,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 import duckdb
+from test_catalog import advisory, archive
 
 from chainpulse import feeds, triage
 from chainpulse.catalog import refresh_catalog
 from chainpulse.report import HISTORY, lines, scan
 from chainpulse.store import now
-from test_catalog import advisory, archive
 
 A, B, C, D, E = [f"CVE-2025-000{i}" for i in range(1, 6)]
 HIGH = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
@@ -20,8 +20,10 @@ ZERO = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:N"
 
 
 def record(key, cve, vector=None, aliases=()):
-    extra = {"severity": [{"type": "CVSS_V3", "score": vector}]} if vector else {}
-    return advisory(key, aliases=[cve, *aliases], **extra)
+    result = advisory(key, aliases=[cve, *aliases])
+    if vector:
+        result["severity"] = [{"type": "CVSS_V3", "score": vector}]
+    return result
 
 
 class TriageTests(unittest.TestCase):
@@ -64,7 +66,7 @@ class TriageTests(unittest.TestCase):
         self.scores({A: 0.35, B: 0.34})
         self.assertEqual([i["driver"]["cve"] for i in scan(self.path)["findings"]], [None, C, B, A])
         with duckdb.connect(str(HISTORY), read_only=True) as db:
-            saved = db.execute("SELECT report FROM scans WHERE scan_id=?", [first["scan_id"]]).fetchone()[0]
+            saved, = db.execute("SELECT report FROM scans WHERE scan_id=?", [first["scan_id"]]).fetchall()[0]
         self.assertEqual(first, json.loads(saved))
 
     def test_group_signal_provenance(self):

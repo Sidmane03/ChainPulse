@@ -7,6 +7,7 @@ import re
 import tempfile
 import zlib
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 from pathlib import Path
 
 import duckdb
@@ -28,7 +29,7 @@ def _download(feed, path, transport):
     with httpx.Client(timeout=30, transport=transport) as client:
         for _ in range(3):
             with client.stream("GET", url) as response:
-                if response.has_redirect_location:
+                if response.next_request is not None:
                     target = response.next_request.url
                     if target.scheme != "https" or target.host != url.host or target.port != url.port:
                         raise ValueError("Unexpected feed redirect")
@@ -48,13 +49,13 @@ def _download(feed, path, transport):
 def _kev(data, write):
     doc = json.loads(data)
     if not isinstance(doc, dict) or not isinstance(doc.get("vulnerabilities"), list):
-        raise ValueError("Missing KEV entries")
+        raise TypeError("Missing KEV entries")
     entries = doc["vulnerabilities"]
     if type(doc.get("count")) is not int or doc["count"] != len(entries):
         raise ValueError("KEV count mismatch")
     for entry in entries:
         if not isinstance(entry, dict):
-            raise ValueError("Invalid KEV entry")
+            raise TypeError("Invalid KEV entry")
         write(entry.get("cveID"), 1)
     return {"date": doc.get("dateReleased")}
 
@@ -81,7 +82,6 @@ def _build(feed, source, folder, origin):
     if len(data) > LIMIT:
         raise ValueError("Feed exceeds 32 MiB")
     if feed == "epss" and data.startswith(b"\x1f\x8b"):
-        from io import BytesIO
         with gzip.GzipFile(fileobj=BytesIO(data)) as archive:
             data = archive.read(LIMIT + 1)
         if len(data) > LIMIT:
@@ -103,7 +103,8 @@ def _build(feed, source, folder, origin):
     with duckdb.connect(str(folder / "new.duckdb")) as db:
         db.execute("CREATE TABLE scores (cve VARCHAR PRIMARY KEY, value DOUBLE NOT NULL)")
         db.execute("COPY scores FROM ? (FORMAT CSV, HEADER FALSE, AUTO_DETECT FALSE)", [str(rows)])
-        meta.update(source=origin, collected=now(), count=db.execute("SELECT count(*) FROM scores").fetchone()[0])
+        count, = db.execute("SELECT count(*) FROM scores").fetchall()[0]
+        meta.update(source=origin, collected=now(), count=count)
         db.execute("CREATE TABLE snapshot (metadata VARCHAR)")
         db.execute("INSERT INTO snapshot VALUES (?)", [json.dumps(meta)])
     return meta
@@ -147,7 +148,13 @@ def lookup(feed, cves, *, demo=False):
         return missing, {}
     try:
         with duckdb.connect(str(path), read_only=True) as db:
-            meta = json.loads(db.execute("SELECT metadata FROM snapshot").fetchone()[0])
+            row = db.execute("SELECT metadata FROM snapshot").fetchone()
+            if not row:
+                raise ValueError("Missing snapshot metadata")
+            meta = json.loads(row[0])
+            for field in ("date", "collected"):
+                if not datetime.fromisoformat(meta[field]).tzinfo:
+                    raise ValueError("Invalid timestamp")
             values = dict(db.execute(
                 "SELECT cve, value FROM scores WHERE cve IN (SELECT unnest(?::VARCHAR[]))",
                 [sorted(cves)]).fetchall())

@@ -146,8 +146,12 @@ def explain(item):
         listed = {None: "unknown", True: "listed", False: "not listed"}[row["kev"]]
         probability = "unknown" if row["epss"] is None else f"{row['epss'] * 100:.5g}%"
         label = " (drives rank)" if len(item["evidence"]) > 1 and row == item["driver"] else ""
-        yield (f"  {row['cve'] or 'No CVE'}{label} | KEV {listed} ({row['kev_date'] or 'unknown'})"
-               f" | EPSS {probability} ({row['score_date'] or 'unknown'})"
+        if row["kev_date"]:
+            listed += f" ({row['kev_date']})"
+        if row["score_date"]:
+            probability += f" ({row['score_date']})"
+        yield (f"  {row['cve'] or 'No CVE'}{label} | KEV {listed}"
+               f" | EPSS {probability}"
                f" | CVSS {_score(row['cvss'])}")
     for src in item["sources"]:
         mal = src["malicious_report"]
@@ -156,5 +160,5 @@ def explain(item):
         for score in src["cvss"]:
             if score["score"] is None:
                 yield f"  {src['id']} CVSS unknown (invalid or unsupported vector)"
-            elif score != item["driver"]["cvss"]:
+            elif not any(score == row["cvss"] for row in item["evidence"]):
                 yield f"  Additional CVSS {_score(score)}"
