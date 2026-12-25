@@ -8,7 +8,7 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import duckdb
 
-from . import catalog
+from . import catalog, triage
 from .npm import dependencies, match
 from .sample import SOURCE, load_demo
 from .store import now
@@ -42,8 +42,12 @@ def _findings(name, version, candidates):
                 "aliases": sorted(record.get("aliases", [])),
                 "published": record.get("published"), "modified": record.get("modified"),
                 "summary": record.get("summary"), "matches": [],
+                "cvss": [], "malicious_report": triage.malicious_report(record),
             })
             source["matches"].append(evidence)
+            for score in triage.severity(record, affected):
+                if score not in source["cvss"]:
+                    source["cvss"].append(score)
     findings = []
     for group, sources in sorted(grouped.items()):
         findings.append({"group": group, "package": name, "version": version,
@@ -95,6 +99,7 @@ def scan(path: Path, *, project=None, demo=False):
         "incomplete": incomplete or demo, "dependencies": observations,
         "skipped": skipped, "findings": findings,
     }
+    triage.enrich(report, demo=demo)
     _save(report)
     return report
 
@@ -107,8 +112,10 @@ def lines(report):
            f" | {len(report['skipped'])} skipped entries")
     if report["incomplete"]:
         yield "Incomplete coverage. Absence of findings does not establish safety."
+    yield from triage.header(report)
     for item in report["findings"]:
-        yield f"{item['package']}@{item['version']}  {item['group']}"
+        yield f"[{item['priority']}] {item['package']}@{item['version']}  {item['group']}"
+        yield from triage.explain(item)
         for source in item["sources"]:
             yield f"  {source['url']}  {source['summary'] or '(no summary)'}"
             for evidence in source["matches"]:
