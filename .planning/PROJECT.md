@@ -16,10 +16,11 @@ A developer can identify which of their dependencies to investigate first and se
 
 - [x] Phase 2 — Refresh the OSV npm catalog, group explicit aliases and match npm v3 lockfiles. Retain dated observations of matched and unmatched versions. [Verification](phases/02-first-npm-project-report/02-VERIFICATION.md)
 
+- [x] Phase 3 — Explain npm priorities with OpenSSF reports, CISA KEV, FIRST EPSS and attributed CVSS evidence. Preserve unknowns and dated snapshots. [Verification](phases/03-explainable-triage/03-VERIFICATION.md)
+
 ### Active
 
 - [ ] Extend matching and dated observations to exact PyPI pins from requirements.txt.
-- [ ] Prioritize matches deterministically using available CVSS, FIRST EPSS, CISA KEV and malicious package evidence. Explain missing information.
 - [ ] Let developers filter and inspect ranked findings for a local project in a dashboard and compare results across scans.
 - [ ] Demonstrate each capability with meaningful tests, reproducible examples and short explanations of significant choices.
 
@@ -31,7 +32,7 @@ A developer can identify which of their dependencies to investigate first and se
 
 ## Context
 
-The local Python CLI supports the five-record demo and full OSV npm export. It checks v3 lockfiles and saves project reports locally. See the [quick start](../README.md). The eventual MVP dashboard will explain priorities and expose incomplete coverage.
+The local Python CLI checks v3 lockfiles, ranks npm matches and saves reports locally. Independent KEV and EPSS snapshots keep scans offline. See the [quick start](../README.md) for the five-record sample and the synthetic ranking replay. The eventual MVP dashboard will expose priority and coverage across scans.
 
 ## Post-MVP direction
 
@@ -64,7 +65,8 @@ These fields serve the MVP's project history directly. Defer repository polling,
 | Local dashboard with filters and ranked findings | Gives developers a complete triage workflow and a demonstrable portfolio result | Selected |
 | npm before PyPI, both in MVP | Prove one version matching path before adding another | Selected |
 | Python, HTTPX and one DuckDB file per mode | The sample and live data remain isolated without a database service | Validated in Phase 1 |
-| Use OSV including OpenSSF, plus CISA KEV and FIRST EPSS | Avoid a separate OpenSSF importer unless coverage checks justify it. See [OSV data sources](https://google.github.io/osv.dev/data/) | Selected |
+| Use OSV including OpenSSF, plus CISA KEV and FIRST EPSS | Avoid a separate OpenSSF importer unless coverage checks justify it. See [OSV data sources](https://google.github.io/osv.dev/data/) | Validated in Phase 3 |
+| Rank each CVE independently and use the highest-ranked candidate | Keep likelihood and severity tied to the same evidence. Use the cvss library for versioned vector scoring. | Validated in Phase 3 |
 | Store local project scan history | Show trends from actual project findings without a scheduling service | Selected |
 | Preserve timestamped evidence across project types | Support later comparisons with newly published reports without adding MCP functionality to the MVP | Selected |
 | Add FastAPI, Next.js and Tailwind CSS when the dashboard needs them | Keep UI dependencies out of early pipeline work | Proposed |
@@ -77,4 +79,4 @@ At each phase transition, review active requirements against evidence, record va
 At each milestone, reassess the core value, review all sections and exclusions, and update the context to reflect what shipped.
 
 ---
-*Last updated 2026-12-24 after Phase 2 verification.*
+*Last updated 2026-12-25 after Phase 3 verification.*

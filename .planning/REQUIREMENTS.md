@@ -21,11 +21,11 @@
 
 ### Priority and evidence
 
-- [ ] **INTEL-01** — See attributed OpenSSF malicious package reports from OSV on affected versions, including reports without a CVE.
-- [ ] **INTEL-02** — Refresh CISA KEV locally and show catalog membership by matching CVE, with the snapshot date.
-- [ ] **INTEL-03** — Refresh FIRST EPSS locally and show each matched CVE’s probability and score date.
-- [ ] **RISK-01** — See the source and version of available CVSS severity data and distinguish missing values from zero.
-- [ ] **RISK-02** — Get a stable order for the same inputs and policy, with reasons covering malicious reports, KEV, EPSS and severity.
+- [x] **INTEL-01** — See attributed OpenSSF malicious package reports from OSV on affected versions, including reports without a CVE.
+- [x] **INTEL-02** — Refresh CISA KEV locally and show catalog membership by matching CVE, with the snapshot date.
+- [x] **INTEL-03** — Refresh FIRST EPSS locally and show each matched CVE’s probability and score date.
+- [x] **RISK-01** — See the source and version of available CVSS severity data and distinguish missing values from zero.
+- [x] **RISK-02** — Get a stable order for the same inputs and policy, with reasons covering malicious reports, KEV, EPSS and severity.
 
 ### PyPI findings
 
@@ -90,11 +90,11 @@ Deferred candidates, each subject to a separate scope decision.
 | DATA-02 | Phase 2 | Complete |
 | NPM-01 | Phase 2 | Complete |
 | NPM-02 | Phase 2 | Complete |
-| INTEL-01 | Phase 3 | Pending |
-| INTEL-02 | Phase 3 | Pending |
-| INTEL-03 | Phase 3 | Pending |
-| RISK-01 | Phase 3 | Pending |
-| RISK-02 | Phase 3 | Pending |
+| INTEL-01 | Phase 3 | Complete |
+| INTEL-02 | Phase 3 | Complete |
+| INTEL-03 | Phase 3 | Complete |
+| RISK-01 | Phase 3 | Complete |
+| RISK-02 | Phase 3 | Complete |
 | PYPI-01 | Phase 4 | Pending |
 | PYPI-02 | Phase 4 | Pending |
 | COVER-01 | Phase 4 | Pending |
