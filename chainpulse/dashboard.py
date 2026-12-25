@@ -5,6 +5,7 @@ import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import cast
 from urllib.parse import parse_qs, urlsplit
 
 import duckdb
@@ -18,7 +19,7 @@ LIMIT = 16 * 1024 * 1024
 
 def scan_files(payload):
     if not isinstance(payload, dict):
-        raise ValueError("Expected a scan request")
+        raise TypeError("Expected a scan request")
     project = payload.get("project")
     if not isinstance(project, str) or not project.strip() or len(project) > 128:
         raise ValueError("Enter a project name of up to 128 characters")
@@ -60,7 +61,11 @@ class Dashboard(ThreadingHTTPServer):
 class Handler(BaseHTTPRequestHandler):
     timeout = 15
 
-    def log_request(self, *args):
+    @property
+    def dashboard(self):
+        return cast(Dashboard, self.server)
+
+    def log_request(self, code="-", size="-"):
         # Query strings may include private project names.
         pass
 
@@ -80,7 +85,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def allowed(self):
-        host = self.server.host
+        host = self.dashboard.host
         if self.headers.get("Host") != host:
             return False
         if self.command == "GET" and self.path == "/":
@@ -97,25 +102,27 @@ class Handler(BaseHTTPRequestHandler):
                 name, mime = ASSETS[url.path]
                 return self.send((Path(__file__).parent / "web" / name).read_bytes(), mime=mime)
             if url.path == "/data":
-                with self.server.lock:
-                    data = self.server.data(parse_qs(url.query, keep_blank_values=True))
+                with self.dashboard.lock:
+                    data = self.dashboard.data(parse_qs(url.query, keep_blank_values=True))
                 return self.send(data)
             self.send({"error": "Unknown route"}, 404)
         except (OSError, duckdb.Error, ValueError, KeyError, TypeError):
             self.send({"error": "Cannot open this report. Check local history and reload."}, 400)
 
     def do_POST(self):
-        if (not self.allowed() or self.headers.get("Origin") != "http://" + self.server.host
-                or self.headers.get_content_type() != "application/json"):
-            return self.send({"error": "Use the local scan form"}, 403)
-        if self.path != "/scan":
-            return self.send({"error": "Unknown route"}, 404)
         try:
             length = int(self.headers.get("Content-Length", "0"))
             if not 0 < length <= LIMIT:
                 return self.send({"error": "Request must fit within 16 MiB. Try the CLI."}, 413)
-            payload = json.loads(self.rfile.read(length))
-            with self.server.lock:
+            # Unread request bytes can reset a Windows socket before the client sees a rejection.
+            body = self.rfile.read(length)
+            if (not self.allowed() or self.headers.get("Origin") != "http://" + self.dashboard.host
+                    or self.headers.get_content_type() != "application/json"):
+                return self.send({"error": "Use the local scan form"}, 403)
+            if self.path != "/scan":
+                return self.send({"error": "Unknown route"}, 404)
+            payload = json.loads(body)
+            with self.dashboard.lock:
                 result = scan_files(payload)
             self.send({"project": result["project_id"], "scan": result["scan_id"]})
         except (ValueError, TypeError, RecursionError) as exc:

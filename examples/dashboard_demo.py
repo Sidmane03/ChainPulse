@@ -30,11 +30,11 @@ CASES = {
 
 
 class Clock(datetime):
-    day = 10
+    demo_day = 10
 
     @classmethod
     def now(cls, tz=None):
-        return datetime(2026, 12, cls.day, 9, 30, tzinfo=UTC)
+        return cls(2026, 12, cls.demo_day, 9, 30, tzinfo=UTC)
 
 
 def stamp():
@@ -48,7 +48,7 @@ def prepare():
             for index, (name, version, fix, probability, summary) in enumerate(cases):
                 number = (1000 if ecosystem == "npm" else 2000) + index
                 key = "MAL-0000-1" if name == "atlas-sync" else f"CVE-0000-{number}"
-                affected = {"package": {"name": name, "ecosystem": ecosystem}}
+                affected: dict = {"package": {"name": name, "ecosystem": ecosystem}}
                 if fix:
                     kind = "SEMVER" if ecosystem == "npm" else "ECOSYSTEM"
                     affected["ranges"] = [{"type": kind, "events": [
@@ -77,7 +77,7 @@ def prepare():
 
 
 def scan(day):
-    Clock.day = day
+    Clock.demo_day = day
     packages = {"": {}, "node_modules/atlas-ui": {"version": "1.0.0"}}
     for name, version, fix, *_ in CASES["npm"]:
         if day == 10 and name == "atlas-sync":
@@ -102,7 +102,7 @@ def build():
           patch.object(report, "datetime", Clock), patch.object(feeds, "datetime", Clock),
           patch.object(report, "now", stamp), patch.object(catalog, "now", stamp),
           patch.object(feeds, "now", stamp)):
-        Clock.day = 10
+        Clock.demo_day = 10
         prepare()
         for day in (10, 11, 12):
             scan(day)
