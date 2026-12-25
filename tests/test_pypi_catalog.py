@@ -66,3 +66,16 @@ class PyPICatalogTests(unittest.TestCase):
         self.assertEqual(first["collected"], last["collected"])
         with duckdb.connect(str(catalog.CATALOGS["PyPI"]), read_only=True) as db:
             self.assertEqual(catalog.metadata(db)["checked"], "2026-12-26T18:00:00Z")
+
+    def test_unreadable_snapshot_can_be_refreshed(self):
+        path = catalog.CATALOGS["PyPI"]
+        path.parent.mkdir()
+        path.write_bytes(b"broken catalog")
+        payload = archive(self.file, python_record("A")).read_bytes()
+
+        def respond(request):
+            self.assertNotIn("if-none-match", request.headers)
+            return httpx.Response(200, content=payload)
+
+        catalog.refresh_catalog(ecosystem="PyPI", transport=httpx.MockTransport(respond))
+        self.assertEqual(self.records(), {"A": "A"})

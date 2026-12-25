@@ -32,7 +32,7 @@ def _candidates(ecosystem, names, demo):
             raise FileNotFoundError
         with duckdb.connect(str(path), read_only=True) as db:
             meta = catalog.metadata(db)
-            if not isinstance(meta, dict) or meta.get("ecosystem", "npm") != ecosystem:
+            if meta.get("ecosystem", "npm") != ecosystem:
                 raise ValueError("Unexpected catalog")
             checked = meta.get("checked", meta["collected"])
             if datetime.now(UTC) - datetime.fromisoformat(checked) > timedelta(hours=48):

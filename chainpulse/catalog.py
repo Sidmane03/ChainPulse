@@ -127,7 +127,10 @@ def metadata(db):
     row = db.execute("SELECT metadata FROM snapshot").fetchone()
     if not row:
         raise ValueError("Missing snapshot metadata")
-    return json.loads(row[0])
+    meta = json.loads(row[0])
+    if not isinstance(meta, dict) or not isinstance(meta.get("collected"), str):
+        raise TypeError("Invalid snapshot metadata")
+    return meta
 
 
 def refresh_catalog(archive=None, *, ecosystem="npm", path=None, transport=None):
@@ -149,8 +152,12 @@ def _refresh(archive, ecosystem, path, transport):
         else:
             previous = {}
             if path.exists():
-                with duckdb.connect(str(path), read_only=True) as db:
-                    previous = metadata(db)
+                try:
+                    with duckdb.connect(str(path), read_only=True) as db:
+                        previous = metadata(db)
+                except (duckdb.Error, ValueError, TypeError):
+                    # No reliable ETag. Replace only after validating a full download.
+                    previous = {}
             headers = {}
             if previous.get("source") == url and previous.get("etag"):
                 headers["If-None-Match"] = previous["etag"]
