@@ -55,8 +55,9 @@ def main(argv=None):
         command = commands.add_parser(f"{feed}-refresh", help=f"Refresh {title}")
         command.add_argument("--file", type=Path, help=f"Import a complete local {title}")
         command.set_defaults(feed=feed)
-    scan = commands.add_parser("scan", help="Check local package-lock.json v3 against saved data")
-    scan.add_argument("lockfile", type=Path)
+    scan = commands.add_parser("scan", help="Check local npm v3 and exact Python pins")
+    scan.add_argument("lockfile", type=Path, nargs="?", help="package-lock.json or requirements.txt")
+    scan.add_argument("--requirements", type=Path, help="Check plain Python name==version pins")
     scan.add_argument("--demo", action="store_true", help="Use the bundled five advisories")
     scan.add_argument("--json", action="store_true", help="Print the complete machine-readable report")
     scan.add_argument("--project", help="Stable project ID (defaults to a local directory identifier)")
@@ -81,7 +82,8 @@ def main(argv=None):
     if args.command == "scan":
         from . import report
         try:
-            result = report.scan(args.lockfile, project=args.project, demo=args.demo)
+            result = report.scan(args.lockfile, requirements=args.requirements,
+                                 project=args.project, demo=args.demo)
             if args.json:
                 print(json.dumps(result, indent=2))
             else:

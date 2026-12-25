@@ -1,4 +1,4 @@
-"""Explainable npm triage. Rank individual CVEs before selecting a group driver."""
+"""Explainable triage. Rank individual CVEs before selecting a group driver."""
 
 import re
 
@@ -122,7 +122,7 @@ def enrich(report, *, demo=False):
                     priority="Malicious" if item["malicious"] else winner["priority"])
         item["reason"] = _reason(item, winner)
     findings.sort(key=lambda f: (ORDER.index(f["priority"]), *_rank(f["driver"]),
-                                 f["package"], f["version"], f["group"]))
+                                 f["package"], f["version"], f["group"], f["ecosystem"]))
 
 
 def header(report):

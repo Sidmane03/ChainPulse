@@ -14,8 +14,8 @@ from chainpulse.__main__ import main
 
 
 def python_record(key, name="Some_Pkg", **fields):
-    return advisory(key, **({"affected": [{"package": {"ecosystem": "PyPI", "name": name},
-                                           "versions": ["1.0"]}]} | fields))
+    return advisory(key, affected=[{"package": {"ecosystem": "PyPI", "name": name},
+                                    "versions": ["1.0"]}]) | fields
 
 
 class PyPICatalogTests(unittest.TestCase):

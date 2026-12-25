@@ -1,5 +1,7 @@
 """OSV event ordering shared by npm SemVer and PyPI PEP 440."""
 
+from itertools import pairwise
+
 
 def in_range(version, events: list, parse) -> bool:
     """An introduced 0 precedes even the earliest prerelease."""
@@ -29,7 +31,7 @@ def in_range(version, events: list, parse) -> bool:
     if not introduced:
         raise ValueError("range lacks introduced event")
     changes.sort(key=lambda pair: pair[0])
-    for (left, kind), (right, other) in zip(changes, changes[1:], strict=False):
+    for (left, kind), (right, other) in pairwise(changes):
         if left == right and kind != other:
             raise ValueError("ambiguous interval boundary")
     for bound, kind in changes:

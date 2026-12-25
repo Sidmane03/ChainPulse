@@ -1,34 +1,53 @@
-"""Local reports and immutable scan observations for npm projects."""
+"""Local reports and immutable scan observations for npm and PyPI projects."""
 
 import json
 from collections import defaultdict
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import duckdb
 
-from . import catalog, triage
-from .npm import dependencies, match
+from . import catalog, npm, pypi, triage
 from .sample import SOURCE, load_demo
 from .store import now
 
 HISTORY = Path(".chainpulse/history.duckdb")
 
 
-def _candidates(names, demo):
+def _candidates(ecosystem, names, demo):
     if demo:
         records = load_demo()
         groups = catalog.alias_groups((key, r.get("aliases", [])) for key, r in records.items())
-        return ({"source": "demo", "collected": "2026-12-24", "active": len(records)},
+        return ({"source": "demo", "collected": "2026-12-24", "active": len(records), "warnings": []},
                 [(groups.get(k, k), r) for k, r in records.items() if not r.get("withdrawn")])
-    if not catalog.CATALOG.exists():
-        raise ValueError("No npm catalog. Run npm-refresh first or use --demo for the limited sample.")
-    with duckdb.connect(str(catalog.CATALOG), read_only=True) as db:
-        return catalog.metadata(db), list(catalog.lookup(db, names))
+    path = catalog.CATALOGS[ecosystem]
+    command = ecosystem.lower() + "-refresh"
+    warnings = []
+    if path.with_suffix(".pending").exists():
+        warnings.append("Latest refresh failed or is unfinished")
+    try:
+        if not path.exists():
+            raise FileNotFoundError
+        with duckdb.connect(str(path), read_only=True) as db:
+            meta = catalog.metadata(db)
+            if not isinstance(meta, dict) or meta.get("ecosystem", "npm") != ecosystem:
+                raise ValueError("Unexpected catalog")
+            checked = meta.get("checked", meta["collected"])
+            if datetime.now(UTC) - datetime.fromisoformat(checked) > timedelta(hours=48):
+                warnings.append(f"Stale {ecosystem} catalog. Run {command}")
+            records = list(catalog.lookup(db, names))
+        return meta | {"checked": checked, "warnings": warnings}, records
+    except FileNotFoundError:
+        warnings.append(f"No {ecosystem} catalog. Run {command}")
+    except (duckdb.Error, OSError, TypeError, ValueError, KeyError):
+        warnings.append(f"Unreadable {ecosystem} catalog. Run {command}")
+    return {"collected": None, "checked": None, "warnings": warnings}, None
 
 
-def _findings(name, version, candidates):
+def _findings(ecosystem, name, version, candidates):
+    match = pypi.match if ecosystem == "PyPI" else npm.match
     grouped = defaultdict(dict)
     warnings = set()
     for group, record, affected in candidates:
@@ -50,7 +69,7 @@ def _findings(name, version, candidates):
                     source["cvss"].append(score)
     findings = []
     for group, sources in sorted(grouped.items()):
-        findings.append({"group": group, "package": name, "version": version,
+        findings.append({"ecosystem": ecosystem, "group": group, "package": name, "version": version,
                          "sources": [sources[key] for key in sorted(sources)]})
     return findings, sorted(warnings)
 
@@ -68,37 +87,81 @@ def _save(report):
                     json.dumps(report, allow_nan=False)])
 
 
-def scan(path: Path, *, project=None, demo=False):
-    path = path.resolve()
+def _analyze(ecosystem, path, demo):
     if path.stat().st_size > 64 * 1024 * 1024:
-        raise ValueError("Lockfile exceeds 64 MiB")
-    lock = json.loads(path.read_text(encoding="utf-8-sig"))
-    rows, skipped = dependencies(lock)
-    names = {key[0] for key in rows}
-    meta, records = _candidates(names, demo)
+        raise ValueError(f"{ecosystem} input exceeds 64 MiB")
+    text = path.read_text(encoding="utf-8-sig")
+    if ecosystem == "PyPI":
+        rows, skipped = pypi.dependencies(text)
+    else:
+        rows, skipped = npm.dependencies(json.loads(text))
+    names = {name for name, _ in rows}
+    meta, records = _candidates(ecosystem, names, demo)
     by_name = defaultdict(list)
-    for group, record in records:
-        for package, affected in catalog.npm_entries(record):
+    for group, record in records or []:
+        for package, affected in catalog.entries(record, ecosystem):
             if package in names:
                 by_name[package].append((group, record, affected))
 
     observations = []
     findings = []
-    incomplete = bool(skipped) or not rows
+    counts = {"versions": len(rows), "checked": 0, "uncertain": 0, "unchecked": 0,
+              "skipped": len(skipped)}
     for (name, version), paths in sorted(rows.items()):
-        matches, warnings = _findings(name, version, by_name[name])
-        observations.append({"ecosystem": "npm", "package": name, "version": version,
-                             "paths": paths, "matches": len(matches), "warnings": warnings})
+        matches, warnings = _findings(ecosystem, name, version, by_name[name])
+        if records is None:
+            status = "unchecked"
+            warnings.append("Advisory catalog unavailable")
+        else:
+            status = "uncertain" if warnings else "checked"
+        counts[status] += 1
+        observations.append({"ecosystem": ecosystem, "package": name, "version": version,
+                             "paths": paths, "matches": len(matches), "warnings": warnings,
+                             "status": status})
         findings.extend(matches)
-        incomplete |= bool(warnings)
+    for entry in skipped:
+        entry["ecosystem"] = ecosystem
+    return meta, counts, observations, skipped, findings
+
+
+def scan(path: Path | None = None, *, requirements=None, project=None, demo=False):
+    if path and path.name.lower() == "requirements.txt":
+        if requirements:
+            raise ValueError("Supply only one requirements file")
+        path, requirements = None, path
+    inputs = {}
+    if path:
+        inputs["npm"] = path.resolve()
+    if requirements:
+        inputs["PyPI"] = requirements.resolve()
+    if not inputs:
+        raise ValueError("Supply package-lock.json or --requirements requirements.txt")
+    if demo and requirements:
+        raise ValueError("The limited --demo only covers npm. Use python -m examples.coverage_demo")
+    primary = next(iter(inputs.values()))
+    kind = "mixed" if len(inputs) > 1 else next(iter(inputs))
     report = {
         "scan_id": str(uuid4()), "observed_at": now(),
-        "project_id": project or str(uuid5(NAMESPACE_URL, path.parent.as_uri())),
-        "project_type": "npm", "input": str(path), "catalog": meta,
-        "coverage": "limited demo" if demo else "npm snapshot",
-        "incomplete": incomplete or demo, "dependencies": observations,
-        "skipped": skipped, "findings": findings,
+        "project_id": project or str(uuid5(NAMESPACE_URL, primary.parent.as_uri())),
+        "project_type": kind, "input": str(primary),
+        "inputs": {key: str(value) for key, value in inputs.items()},
+        "coverage": "limited demo" if demo else f"{kind} snapshot",
+        "catalogs": {}, "coverage_counts": {}, "incomplete": demo,
+        "dependencies": [], "skipped": [], "findings": [],
     }
+    for ecosystem, file in inputs.items():
+        meta, counts, observations, skipped, findings = _analyze(ecosystem, file, demo)
+        report["catalogs"][ecosystem] = meta
+        report["coverage_counts"][ecosystem] = counts
+        report["dependencies"].extend(observations)
+        report["skipped"].extend(skipped)
+        report["findings"].extend(findings)
+        if not observations or skipped or meta["warnings"] or counts["uncertain"] or counts["unchecked"]:
+            report["incomplete"] = True
+    if not any(meta["collected"] for meta in report["catalogs"].values()):
+        raise ValueError(". ".join(w for meta in report["catalogs"].values() for w in meta["warnings"]))
+    # Preserve the primary input and catalog fields used by older npm clients.
+    report["catalog"] = next(iter(report["catalogs"].values()))
     triage.enrich(report, demo=demo)
     _save(report)
     return report
@@ -107,14 +170,26 @@ def scan(path: Path, *, project=None, demo=False):
 def lines(report):
     """Yield human-readable report lines. The CLI sanitizes each before display."""
     yield f"ChainPulse | {report['project_id']} | {report['coverage']}"
-    yield f"Observed {report['observed_at']} | catalog collected {report['catalog']['collected']}"
+    yield f"Observed {report['observed_at']}"
+    for ecosystem, counts in report["coverage_counts"].items():
+        meta = report["catalogs"][ecosystem]
+        yield (f"{ecosystem} | {counts['checked']} checked | {counts['uncertain']} uncertain"
+               f" | {counts['unchecked']} unchecked | {counts['skipped']} skipped entries")
+        yield (f"  OSV collected {meta['collected'] or 'unknown'}"
+               f" | last checked {meta.get('checked') or 'unknown'}")
+        if not counts["versions"]:
+            yield f"  No supported {ecosystem} versions found"
+        for warning in meta["warnings"]:
+            yield f"  Warning ({ecosystem}): {warning}"
     yield (f"{len(report['dependencies'])} package versions | {len(report['findings'])} findings"
            f" | {len(report['skipped'])} skipped entries")
     if report["incomplete"]:
         yield "Incomplete coverage. Absence of findings does not establish safety."
+    else:
+        yield "Complete coverage of the supported inputs."
     yield from triage.header(report)
     for item in report["findings"]:
-        yield f"[{item['priority']}] {item['package']}@{item['version']}  {item['group']}"
+        yield f"[{item['priority']}] {item['ecosystem']} {item['package']}@{item['version']}  {item['group']}"
         yield from triage.explain(item)
         for source in item["sources"]:
             yield f"  {source['url']}  {source['summary'] or '(no summary)'}"
@@ -126,6 +201,6 @@ def lines(report):
                                              for k, v in event.items())
     for item in report["dependencies"]:
         for warning in item["warnings"]:
-            yield f"Unchecked: {item['package']}@{item['version']} {warning}"
+            yield f"{item['status'].capitalize()}: {item['ecosystem']} {item['package']}@{item['version']} {warning}"
     for item in report["skipped"]:
-        yield f"Skipped {item['path']}: {item['reason']}"
+        yield f"Skipped {item['ecosystem']} {item['path']}: {item['reason']}"
