@@ -13,7 +13,7 @@ The MVP moves from a small local advisory import to a dashboard that answers two
 - [x] **Phase 1: Repeatable OSV import** — Inspect a small, refreshable set of npm advisories locally. (completed 2026-12-24)
 - [x] **Phase 2: First npm project report** — Identify affected npm versions recorded in a local lockfile. (completed 2026-12-24)
 - [x] **Phase 3: Explainable triage** — Decide which npm findings need attention first and understand why. (completed 2026-12-25)
-- [ ] **Phase 4: PyPI and coverage** — Analyze pinned Python dependencies alongside npm and see what was checked.
+- [x] **Phase 4: PyPI and coverage** — Analyze pinned Python dependencies alongside npm and see what was checked. (completed 2026-12-25)
 - [ ] **Phase 5: Dashboard and project trends** — Triage a local project and see how its findings changed across scans.
 
 ## Phase Details
@@ -86,7 +86,7 @@ The MVP moves from a small local advisory import to a dashboard that answers two
 
 **Requirements:** PYPI-01, PYPI-02, COVER-01
 
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 
 **Success Criteria**
 
@@ -130,5 +130,5 @@ Extend the same project history to public or authorized MCP server and agentic A
 | 1. Repeatable OSV import | 2/2 | Complete    | 2026-12-24 |
 | 2. First npm project report | 2/2 | Complete    | 2026-12-24 |
 | 3. Explainable triage | 2/2 | Complete    | 2026-12-25 |
-| 4. PyPI and coverage | 1/2 | In Progress|  |
+| 4. PyPI and coverage | 2/2 | Complete    | 2026-12-25 |
 | 5. Dashboard and project trends | 0/TBD | Not started | — |

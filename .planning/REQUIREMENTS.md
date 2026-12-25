@@ -29,9 +29,9 @@
 
 ### PyPI findings
 
-- [ ] **PYPI-01** — Refresh PyPI advisories independently and apply the same withdrawal and deduplication rules.
-- [ ] **PYPI-02** — Analyze exact name==version pins in requirements.txt using normalized PyPI names and Python version rules.
-- [ ] **COVER-01** — See unsupported inputs and ambiguous matches for either ecosystem, with coverage counts and explicit missing or stale source warnings.
+- [x] **PYPI-01** — Refresh PyPI advisories independently and apply the same withdrawal and deduplication rules.
+- [x] **PYPI-02** — Analyze exact name==version pins in requirements.txt using normalized PyPI names and Python version rules.
+- [x] **COVER-01** — See unsupported inputs and ambiguous matches for either ecosystem, with coverage counts and explicit missing or stale source warnings.
 
 ### Local dashboard
 
@@ -95,9 +95,9 @@ Deferred candidates, each subject to a separate scope decision.
 | INTEL-03 | Phase 3 | Complete |
 | RISK-01 | Phase 3 | Complete |
 | RISK-02 | Phase 3 | Complete |
-| PYPI-01 | Phase 4 | Pending |
-| PYPI-02 | Phase 4 | Pending |
-| COVER-01 | Phase 4 | Pending |
+| PYPI-01 | Phase 4 | Complete |
+| PYPI-02 | Phase 4 | Complete |
+| COVER-01 | Phase 4 | Complete |
 | UI-01 | Phase 5 | Pending |
 | UI-02 | Phase 5 | Pending |
 | UI-03 | Phase 5 | Pending |
