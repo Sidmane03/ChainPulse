@@ -47,6 +47,9 @@ def show(db, key):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command")
+    dashboard = commands.add_parser("dashboard", help="Open local history and scan files in a browser")
+    dashboard.add_argument("--demo", action="store_true", help="Start with the isolated offline example")
+    dashboard.add_argument("--port", type=int, default=8765, help="Local port (default 8765)")
     for ecosystem in ("npm", "PyPI"):
         catalog = commands.add_parser(f"{ecosystem.lower()}-refresh", help=f"Refresh OSV {ecosystem}")
         catalog.add_argument("--archive", type=Path, help=f"Use a local OSV {ecosystem} all.zip instead")
@@ -69,6 +72,14 @@ def main(argv=None):
     for command in (sync, status, detail):
         command.add_argument("--live", action="store_true", help="Use the separate OSV live store")
     args = parser.parse_args(argv)
+    if args.command == "dashboard":
+        from .dashboard import serve
+        try:
+            serve(args.port, args.demo)
+            return 0
+        except (OSError, OverflowError, ValueError, duckdb.Error) as exc:
+            print(f"Cannot start dashboard: {clean(exc)}", file=sys.stderr)
+            return 1
     if hasattr(args, "feed"):
         from .feeds import refresh as refresh_feed
         try:

@@ -14,6 +14,33 @@ $py = ".\.venv\Scripts\python.exe"
 
 Existing installations should repeat the pip install command to pick up the Python `packaging` library. In a new terminal set `$py` again or use the interpreter path directly. Install only ChainPulse's own dependencies. The scanner never installs packages from the input files.
 
+## Open the local dashboard
+
+After setup, run this from the repository root. No login, deployment or online refresh is needed to try the example.
+
+```powershell
+.\.venv\Scripts\python.exe -m chainpulse dashboard --demo
+```
+
+Open [ChainPulse on this computer](http://127.0.0.1:8765/). Keep the terminal running and press Ctrl+C to stop. If the port is busy, append `--port 8766` and use the address printed in the terminal. Without `--demo`, the dashboard starts with your most recent local project, falling back to the demo if history is empty.
+
+### A two-minute walkthrough
+
+1. **Overview** opens Atlas Checkout, a limited fictional project. Its latest scan checks 12 versions and shows eight findings. Open `atlas-sync@1.0.4` to see why a malicious package report ranks first even without a CVE. Choose **Guide** for the ranking rules.
+2. Filter to npm and KEV **Listed**. Open `relay-router@3.1.2`. Two advisories share a CVE, so you see one finding. The matching range reports a fix at 3.1.5. Reset the filters to see all eight findings.
+3. **Scan history** starts with seven findings on December 10. December 11 skips an unsupported Python constraint. December 12 compares against December 10 and shows two new, six persistent and one no longer observed. Select the earlier dates to inspect the baseline and the incomplete scan.
+4. Choose **No longer observed** on the latest overview. The old report matched `legacy-cart@1.0.0`. **Coverage** shows 2.0.0 in the newer lockfile at the reported fixed boundary. In general a disappearance can reflect a change in inputs or advisories. It cannot prove remediation.
+
+Run `python -m examples.dashboard_demo` with the environment activated to reproduce the counts in a terminal. [The example](examples/dashboard_demo.py) builds both input files, OSV records, KEV and EPSS fixtures with a frozen clock in a temporary directory. The dashboard retains the example reports in memory separately from personal scans. All demo IDs, package names, dates and scores are fictional. Only real reports link out to advisory pages.
+
+### Inspect your project
+
+Refresh local snapshots as shown below, then choose **New scan**. Enter a stable project name and select a package-lock.json v3, a requirements.txt with exact pins, or both. Repeat with the same name and input scope for a meaningful comparison. Use the project title to switch projects. The date menu selects a saved scan. Reload to pick up new CLI scans. The dashboard shows source dates and warnings captured at scan time. It never refreshes feeds automatically.
+
+The browser sends UTF-8 file contents to the loopback server on this computer. The request limit is 16 MiB including JSON encoding. Use the CLI for larger files. The server reads temporary files with standard filenames and discards them after scanning. Saved reports retain dependency observations, input references and evidence. Keep the service on a trusted local machine. Anyone with local access can read reports. There is no account system.
+
+The Python server uses built-in HTTP support and local browser assets. It binds to 127.0.0.1 and reuses the existing scanner and DuckDB snapshots. No separate web runtime or database service is required. History compares the same project, ecosystem, package, recorded version and overlapping advisory identifiers or aliases. Counts use the original priorities. Reports created before coverage tracking remain in the database and are excluded from the dashboard.
+
 ## Check a project
 
 Try the offline example first. It uses the five bundled records and a synthetic lockfile. Expect four package versions and three findings. The report explicitly labels coverage as incomplete.
@@ -110,7 +137,7 @@ Each refresh validates the input before replacing its own DuckDB file in `.chain
 
 ### Local history
 
-Each scan appends a JSON snapshot to the `scans` table in `.chainpulse/history.duckdb`. It includes the absolute input path, observation time, project identifier and type, catalog metadata, package versions, dependency paths, skipped entries and findings. Registry URLs from the input are omitted. Keep reports private. Use a consistent `--project` value across directory moves. Otherwise the project ID derives from the lockfile's parent directory.
+Each scan appends a JSON snapshot to the `scans` table in `.chainpulse/history.duckdb`. It includes the CLI input path or browser input filename, observation time, project identifier and type, catalog metadata, package versions, dependency paths, skipped entries and findings. Registry URLs from the input are omitted. Keep reports private. Use a consistent `--project` value across directory moves. Otherwise the CLI derives the project ID from the primary file's parent directory.
 
 The replaceable catalogs are `.chainpulse/npm.duckdb` and `.chainpulse/pypi.duckdb`. The `inputs` and `catalogs` fields preserve per-ecosystem provenance. The legacy `input` and `catalog` fields refer to the primary file, which is the npm lockfile in a mixed scan. Keep the same `--project` value when combining files from different directories. All local databases are ignored by Git. Run from the repository root to reuse the same stores. The data comes from [OSV and its upstream contributors](https://google.github.io/osv.dev/data/). Consult their respective licenses before redistributing records.
 
