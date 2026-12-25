@@ -5,6 +5,8 @@ from urllib.parse import urlsplit
 
 from semver import Version
 
+from . import versions
+
 NAME = re.compile(r"(?:@[\w.~+-]+/)?[\w.~+-]+", re.ASCII)
 REGISTRIES = {"registry.npmjs.org", "registry.yarnpkg.com"}
 
@@ -52,64 +54,5 @@ def dependencies(lock):
     return found, skipped
 
 
-def in_range(version: Version, events: list) -> bool:
-    """OSV SEMVER intervals. An introduced 0 precedes even 0.0.0 prereleases."""
-    if not isinstance(events, list):
-        raise TypeError("invalid events")
-    changes = []
-    limits = []
-    introduced = False
-    active = False
-    for event in events:
-        if not isinstance(event, dict) or len(event) != 1:
-            raise ValueError("invalid event")
-        kind, raw = next(iter(event.items()))
-        if not isinstance(raw, str):
-            raise TypeError("invalid boundary")
-        if kind == "limit":
-            limits.append(raw == "*" or version < Version.parse(raw))
-        elif kind in ("introduced", "fixed", "last_affected"):
-            if kind == "introduced":
-                introduced = True
-                if raw == "0":
-                    active = True
-                    continue
-            changes.append((Version.parse(raw), kind))
-        else:
-            raise ValueError("unknown boundary")
-    if not introduced:
-        raise ValueError("range lacks introduced event")
-    for bound, kind in sorted(changes, key=lambda pair: pair[0]):
-        if version < bound:
-            break
-        if kind == "last_affected" and version == bound:
-            continue
-        active = kind == "introduced"
-    return active and (not limits or any(limits))
-
-
 def match(version: str, affected: dict):
-    """Return the supporting list entry or event sequence, plus any coverage gap."""
-    versions = affected.get("versions", [])
-    ranges = affected.get("ranges", [])
-    if not isinstance(versions, list) or not isinstance(ranges, list):
-        return None, "invalid version evidence"
-    if version in versions:
-        return {"listed": version}, None
-    warning = None
-    if not versions and not ranges:
-        warning = "missing version evidence"
-    if any(not isinstance(v, str) for v in versions):
-        warning = "malformed version list"
-    parsed = Version.parse(version)
-    for interval in ranges:
-        if not isinstance(interval, dict) or interval.get("type") != "SEMVER":
-            warning = "unsupported range type"
-            continue
-        events = interval.get("events", [])
-        try:
-            if in_range(parsed, events):
-                return {"events": events}, None
-        except (TypeError, ValueError):
-            warning = "invalid SEMVER events"
-    return None, warning
+    return versions.match(version, affected, range_type="SEMVER", parse=Version.parse)
