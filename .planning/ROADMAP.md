@@ -103,7 +103,10 @@ The MVP moves from a small local advisory import to a dashboard that answers two
 
 **Requirements:** UI-01, UI-02, UI-03, HIST-01, HIST-02, DEMO-01
 
-**Plans:** TBD
+**Plans:** 0/2 plans complete
+
+- [ ] Wave 1 · [05-01 History and offline example](phases/05-dashboard-and-project-trends/05-01-PLAN.md)
+- [ ] Wave 2 · [05-02 Local dashboard](phases/05-dashboard-and-project-trends/05-02-PLAN.md) depends on 05-01.
 
 **Success Criteria**
 
