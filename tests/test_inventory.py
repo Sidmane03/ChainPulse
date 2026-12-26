@@ -73,6 +73,29 @@ class InventoryTests(unittest.TestCase):
         self.assertTrue(listing["is_latest"])
         self.assertEqual(self.checkpoint()[0]["updated_since"], stamp)
 
+    def test_slow_pagination_cannot_skip_changes_behind_cursor(self):
+        first, second = self.sample[:2]
+        second["_meta"][inventory.OFFICIAL_META]["updatedAt"] = "2026-01-03T01:10:00Z"
+        with patch.object(inventory, "now", return_value="2026-01-03T01:00:00Z"):
+            self.sync(self.page(first, cursor="next"), self.page(second))
+        self.assertEqual(self.checkpoint()[0]["updated_since"], "2026-01-03T01:00:00Z")
+        first["_meta"][inventory.OFFICIAL_META]["updatedAt"] = "2026-01-03T01:02:00Z"
+        self.assertEqual(self.sync(self.page(first, second))["items_updated"], 1)
+        self.assertEqual(self.calls[-1]["updated_since"], "2026-01-03T00:59:00Z")
+
+    def test_replayed_older_version_cannot_undo_deprecation_or_reassign_repo(self):
+        row = self.sample[1]
+        self.sync(self.page(row))
+        saved = inventory.show(self.path, "demo.example/weather")
+        row["_meta"][inventory.OFFICIAL_META].update(
+            status="active", updatedAt="2026-01-02T12:59:30+01:00"
+        )
+        row["server"]["repository"]["url"] = "https://github.com/example/old"
+        run = self.sync(self.page(row))
+        self.assertEqual((run["items_updated"], run["items_unchanged"]), (0, 1))
+        self.assertEqual(inventory.show(self.path, saved["project_id"]), saved)
+        self.assertEqual(self.checkpoint()[0]["updated_since"], "2026-01-02T12:00:00Z")
+
     def test_interruption_truncation_and_retry(self):
         first, second, third = self.sample[:3]
         self.sync(self.page(first))

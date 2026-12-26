@@ -257,6 +257,13 @@ def upsert_listings(db, rows, stamp):
     if not rows:
         return 0, 0
     db.execute("CREATE TEMP TABLE staged AS SELECT s.* FROM unnest(?) AS batch(s)", [rows])
+    if rows[0]["registry_source"] == "official":
+        # Ignore an older replay before it can change the repository or lifecycle.
+        db.execute("""
+            DELETE FROM staged s USING project_listings p
+            WHERE p.listing_id = s.listing_id
+              AND s.source_updated_at::TIMESTAMPTZ < p.source_updated_at::TIMESTAMPTZ
+        """)
     db.execute("""
         INSERT INTO projects
         SELECT project_id, project_type,
@@ -320,16 +327,20 @@ def collect(path, source, fetch):
             "SELECT updated_since FROM sync_checkpoints WHERE source_name=?", [source]
         ).fetchone()
         since = checkpoint[0] if checkpoint else None
+        started = now()
         run_id, = db.execute("""
             INSERT INTO collector_runs(source_name, started_at, status)
             VALUES (?, ?, 'running') RETURNING id
-        """, [source, now()]).fetchone()
+        """, [source, started]).fetchone()
 
     try:
         rows, complete = fetch(since)
         if source == "official" and rows:
-            dates = [row["source_updated_at"] for row in rows]
-            since = max(dates + ([since] if since else []), key=_date)
+            # Early pages can change while later ones are loading. The next sync
+            # must cover the entire traversal, even if it took more than a minute.
+            newest = max((row["source_updated_at"] for row in rows), key=_date)
+            watermark = min(started, newest, key=_date)
+            since = max(since, watermark, key=_date) if since else watermark
         with duckdb.connect(str(path)) as db:
             db.begin()
             # A competing refresh may have superseded this run while the file was closed.
