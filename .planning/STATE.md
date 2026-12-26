@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: MCP & AI Agent Supply Chain Monitoring
-status: ready_to_plan
-stopped_at: Milestone v2.0 roadmap approved — ready to discuss/plan Phase 6
-last_updated: 2026-12-26T08:44:00.000Z
-last_activity: 2026-12-26 -- Milestone v2.0 requirements and roadmap approved
+status: ready_to_execute
+stopped_at: Phase 6 planned (2 plans ready for Wave 1 → Wave 2 execution)
+last_updated: 2026-12-26T08:53:00.000Z
+last_activity: 2026-12-26 -- Phase 6 researched (8,000-entry live probe) and planned (06-01, 06-02)
 progress:
   total_phases: 7
   completed_phases: 0
-  total_plans: 0
+  total_plans: 2
   completed_plans: 0
   percent: 0
 ---
@@ -25,9 +25,9 @@ See [PROJECT.md](PROJECT.md) and [REQUIREMENTS.md](REQUIREMENTS.md).
 ## Current Position
 
 Phase: 6 (MCP Server Discovery & Inventory)
-Plan: Not started
-Status: Ready to discuss/plan
-Last activity: 2026-12-26 — Milestone v2.0 requirements (28 REQs) and roadmap (Phases 6–12) approved
+Plan: 0 of 2 complete (06-01, 06-02 planned)
+Status: Ready to execute
+Last activity: 2026-12-26 — Phase 6 planned (8,000-entry Official MCP Registry probe + plan check passed)
 
 ## Previous Milestone
 
@@ -42,6 +42,7 @@ Last activity: 2026-12-26 — Milestone v2.0 requirements (28 REQs) and roadmap 
 - [Phase 4]: The user requested recommended defaults and execution. Keep separate OSV catalogs, exact Python pins and per-ecosystem coverage with a 48-hour freshness warning.
 - [v2.0 kickoff, 2026-12-26]: Reuse `docs/research/v2/` (11 verified docs + live API probes) instead of re-running parallel research. Scope Phases 6–12 as Milestone v2.0.
 - [v2.0 kickoff, 2026-12-26]: Support optional `GITHUB_TOKEN` env var (60 req/hr unauth, 5,000 req/hr auth). Keep Glama and PulseMCP out of Phase 6 core (optional future adapters). Exclude Smithery (sunset Oct 31, 2026).
+- [Phase 6 planning, 2026-12-26]: Live 8,000-entry Official MCP Registry probe found 58.7% remote-only, 33.1% repo-only, 6.5% repo+pkg, 1.5% pkg-only, and 96 `mcpb` vs 81 `pypi` entries (~36% GitHub repo sharing across listings). Keep Phase 6 schema minimal (4 tables) and isolate `--offline`/`--demo` in `.chainpulse/inventory-demo.duckdb`.
 
 ## Approval gates
 
@@ -56,6 +57,6 @@ Last activity: 2026-12-26 — Milestone v2.0 requirements (28 REQs) and roadmap 
 
 ## Session Continuity
 
-Last session: 2026-12-26T08:44:00.000Z
-Stopped at: Milestone v2.0 initialized; ready to discuss/plan Phase 6 (MCP Server Discovery & Inventory).
-Resume file: .planning/ROADMAP.md
+Last session: 2026-12-26T08:53:00.000Z
+Stopped at: Phase 6 planned (06-01, 06-02); ready to execute Phase 6.
+Resume file: .planning/phases/06-mcp-server-discovery-and-inventory/06-01-PLAN.md
