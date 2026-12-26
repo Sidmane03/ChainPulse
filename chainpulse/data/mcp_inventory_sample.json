@@ -1,0 +1,41 @@
+{
+  "metadata": {"count": 9},
+  "servers": [
+    {
+      "server": {"name":"demo.example/notes","version":"1.0.0","repository":{"url":"https://GitHub.com/Example/Notes.git"},"packages":[{"registryType":"npm","identifier":"@example/notes","version":"1.0.0"}]},
+      "_meta": {"io.modelcontextprotocol.registry/official": {"status":"active","publishedAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-02T12:00:00Z","isLatest":true}}
+    },
+    {
+      "server": {"name":"demo.example/weather","version":"1.0.0","repository":{"url":"https://gitlab.com/Example/Weather"},"packages":[{"registryType":"pypi","identifier":"example-weather","version":"1.0.0"}]},
+      "_meta": {"io.modelcontextprotocol.registry/official": {"status":"deprecated","publishedAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-02T12:00:00Z","isLatest":true,"statusChangedAt":"2026-01-02T12:00:00Z"}}
+    },
+    {
+      "server": {"name":"demo.example/hosted","version":"1.0.0","remotes":[{"type":"streamable-http","url":"https://hosted.example.invalid/mcp"}]},
+      "_meta": {"io.modelcontextprotocol.registry/official": {"status":"active","publishedAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-02T12:00:00Z","isLatest":true}}
+    },
+    {
+      "server": {"name":"demo.example/bundle","version":"1.0.0","packages":[{"registryType":"mcpb","identifier":"https://example.invalid/releases/widget.mcpb","fileSha256":"1234567812345678123456781234567812345678123456781234567812345678"}]},
+      "_meta": {"io.modelcontextprotocol.registry/official": {"status":"active","publishedAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-02T12:00:00Z","isLatest":true}}
+    },
+    {
+      "server": {"name":"demo.example/image","version":"1.0.0","packages":[{"registryType":"oci","identifier":"example.invalid/project/image:1"}]},
+      "_meta": {"io.modelcontextprotocol.registry/official": {"status":"active","publishedAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-02T12:00:00Z","isLatest":true}}
+    },
+    {
+      "server": {"name":"demo.example/cli","version":"1.0.0","packages":[{"registryType":"cargo","identifier":"demo-mcp-cli"}]},
+      "_meta": {"io.modelcontextprotocol.registry/official": {"status":"active","publishedAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-02T12:00:00Z","isLatest":true}}
+    },
+    {
+      "server": {"name":"demo.example/filesystem","version":"1.0.0","repository":{"url":"https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem"}},
+      "_meta": {"io.modelcontextprotocol.registry/official": {"status":"active","publishedAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-02T12:00:00Z","isLatest":true}}
+    },
+    {
+      "server": {"name":"demo.example/git","version":"1.0.0","repository":{"url":"https://github.com/modelcontextprotocol/servers","subfolder":"src/git"}},
+      "_meta": {"io.modelcontextprotocol.registry/official": {"status":"active","publishedAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-02T12:00:00Z","isLatest":true}}
+    },
+    {
+      "server": {"name":"demo.example/retired","version":"1.0.0"},
+      "_meta": {"io.modelcontextprotocol.registry/official": {"status":"deleted","publishedAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-02T12:00:00Z","isLatest":true,"statusChangedAt":"2026-01-02T12:00:00Z"}}
+    }
+  ]
+}
