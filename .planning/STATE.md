@@ -2,9 +2,9 @@
 gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: MCP & AI Agent Supply Chain Monitoring
-status: verifying
-stopped_at: Completed 06-02-PLAN.md
-last_updated: "2026-12-26T09:58:26.780Z"
+status: ready_to_plan
+stopped_at: Phase 6 complete (2/2) — ready to discuss Phase 7
+last_updated: 2026-12-26T10:03:18.023Z
 last_activity: 2026-12-26
 progress:
   total_phases: 7
@@ -24,10 +24,10 @@ See [PROJECT.md](PROJECT.md) and [REQUIREMENTS.md](REQUIREMENTS.md).
 
 ## Current Position
 
-Phase: 06 (MCP Server Discovery & Inventory) — EXECUTING
-Plan: 2 of 2
-Status: Phase complete — ready for verification
-Last activity: 2026-12-26
+Phase: 7 (Manifest Collection & Dependency Mapping)
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-26 — [Phase 6 verified](phases/06-mcp-server-discovery-and-inventory/06-VERIFICATION.md). Both plans and all four discovery requirements passed. The full regression suite passed 70 tests.
 
 ## Previous Milestone
 
@@ -44,7 +44,8 @@ Last activity: 2026-12-26
 - [v2.0 kickoff, 2026-12-26]: Support optional `GITHUB_TOKEN` env var (60 req/hr unauth, 5,000 req/hr auth). Keep Glama and PulseMCP out of Phase 6 core (optional future adapters). Exclude Smithery (sunset Oct 31, 2026).
 - [Phase 6 planning, 2026-12-26]: Live 8,000-entry Official MCP Registry probe found 58.7% remote-only, 33.1% repo-only, 6.5% repo+pkg, 1.5% pkg-only, and 96 `mcpb` vs 81 `pypi` entries (~36% GitHub repo sharing across listings). Keep Phase 6 schema minimal (4 tables) and isolate `--offline`/`--demo` in `.chainpulse/inventory-demo.duckdb`.
 
-- [Phase 6 execution] Store validated capped pages without moving the last complete checkpoint. A superseded run cannot publish stale data.
+- [Phase 6 execution] Store validated capped pages without moving the last complete checkpoint. Bound each complete watermark by the traversal start and ignore older replays. A superseded run cannot publish stale data.
+- [Phase 6 execution] The archived Docker registry supplies historical definitions via a single bounded ZIP. The optional GitHub token goes only to the reference directory request.
 
 ## Approval gates
 
@@ -56,11 +57,10 @@ Last activity: 2026-12-26
 6. The user requested Phase 5 planning and execution together with a working local dashboard on 2026-12-25.
 7. Milestone v2.0 summary approved on 2026-12-26 (Phases 6–12, skipping redundant GSD research, optional `GITHUB_TOKEN`, Glama/PulseMCP deferred from Phase 6 core).
 8. Milestone v2.0 requirements (28 REQs) and roadmap (Phases 6–12) approved on 2026-12-26.
-
 9. The user requested execution of both approved Phase 6 plans on 2026-12-26.
 
 ## Session Continuity
 
-Last session: 2026-12-26T09:58:26.769Z
-Stopped at: Completed 06-02-PLAN.md
+Last session: 2026-12-26T10:03:18.023Z
+Stopped at: Phase 6 complete (2/2) — ready to discuss Phase 7
 Resume file: None
