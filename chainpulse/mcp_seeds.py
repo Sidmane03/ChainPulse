@@ -168,13 +168,13 @@ def _sample(source):
     }}]})
 
 
-def refresh(sources=None, *, offline=False, max_pages=None, transport=None):
+def refresh(sources=None, *, offline=False, max_pages=None, transport=None, progress=None):
     """Isolate failures by source. A failed fetch never replaces earlier observations."""
     results = []
     for source in dict.fromkeys(sources or SOURCES):
         if source == "official":
             results.append(inventory.refresh_official(
-                offline=offline, max_pages=max_pages, transport=transport
+                offline=offline, max_pages=max_pages, transport=transport, progress=progress
             ))
             continue
         if source not in ENDPOINTS:

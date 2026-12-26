@@ -99,11 +99,16 @@ def inventory_show(project):
 def inventory_command(args):
     from . import inventory, mcp_seeds
 
+    def progress(page, count):
+        if page == 1 or page % 50 == 0:
+            print(f"Official Registry | page {page} | {count} listings staged", file=sys.stderr)
+
     path = inventory.store_path(args.demo)
     runs = []
     try:
         if args.command == "inventory-refresh":
-            runs = mcp_seeds.refresh(args.source, offline=args.demo, max_pages=args.max_pages)
+            runs = mcp_seeds.refresh(args.source, offline=args.demo, max_pages=args.max_pages,
+                                     progress=progress)
         if not path.exists():
             suffix = " --offline" if args.demo else ""
             print(f"No inventory. Run inventory-refresh{suffix} first.", file=sys.stderr)

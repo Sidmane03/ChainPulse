@@ -71,6 +71,18 @@ class CliTests(unittest.TestCase):
             self.assertEqual([p.name for p in (self.cwd / ".chainpulse").iterdir()],
                              ["inventory-demo.duckdb"])
 
+    def test_inventory_capped_refresh_progress_and_warning(self):
+        from chainpulse import inventory
+
+        page = json.loads(inventory.SAMPLE.read_bytes())
+        page["metadata"]["nextCursor"] = "another-page"
+        with patch("chainpulse.inventory.download", return_value=json.dumps(page)) as download:
+            output = self.invoke("inventory-refresh", "--source", "official", "--max-pages", "1")
+            download.assert_called_once()
+        self.assertIn("page 1 | 9 listings staged", output)
+        self.assertIn("checkpoint unchanged", output)
+        self.assertEqual(json.loads(self.invoke("inventory-status", "--json"))["checkpoints"], [])
+
     def test_inventory_source_selection_and_controls(self):
         from chainpulse import inventory
 

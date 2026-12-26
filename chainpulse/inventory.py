@@ -206,7 +206,7 @@ def download(client, url, *, params=None, headers=None):
     return bytes(body)
 
 
-def _pages(client, since, max_pages):
+def _pages(client, since, max_pages, progress):
     params = {"version": "latest", "limit": 100}
     if since:
         overlap = _date(since) - timedelta(seconds=60)
@@ -226,6 +226,8 @@ def _pages(client, since, max_pages):
             key = row["external_id"]
             if key not in rows or _date(row["source_updated_at"]) >= _date(rows[key]["source_updated_at"]):
                 rows[key] = row
+        if progress:
+            progress(len(cursors) + 1, len(rows))
         cursor = metadata.get("nextCursor")
         if cursor is None or cursor == "":
             return list(rows.values()), True
@@ -238,7 +240,7 @@ def _pages(client, since, max_pages):
         time.sleep(0.15)
 
 
-def refresh_official(*, offline=False, max_pages=None, transport=None):
+def refresh_official(*, offline=False, max_pages=None, transport=None, progress=None):
     if max_pages is not None and max_pages < 1:
         raise ValueError("max_pages must be positive")
 
@@ -247,7 +249,7 @@ def refresh_official(*, offline=False, max_pages=None, transport=None):
             page = json.loads(SAMPLE.read_text(encoding="utf-8"))
             return [parse_server(entry) for entry in page["servers"]], True
         with httpx.Client(timeout=20, follow_redirects=False, transport=transport) as client:
-            return _pages(client, since, max_pages)
+            return _pages(client, since, max_pages, progress)
 
     return collect(store_path(offline), "official", fetch)
 
