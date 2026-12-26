@@ -1,7 +1,64 @@
-.venv/
-__pycache__/
-*.py[cod]
+# Local ChainPulse data and DuckDB stores
 .chainpulse/
 *.duckdb
 *.duckdb.wal
 *.duckdb.tmp/
+
+# Python virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Python bytecode, caches, and test/coverage artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pytype/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Packaging and build outputs
+build/
+dist/
+*.egg-info/
+*.egg
+*.whl
+
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets.json
+
+# Local AI / agent tooling
+.agent/
+.codex/
+.claude/
+.cursor/
+.gemini/
+
+# Editors and IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS metadata and temporary/log files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log
+*.tmp
+*.bak
+*.orig

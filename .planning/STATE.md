@@ -4,7 +4,7 @@ milestone: v2.0
 milestone_name: MCP & AI Agent Supply Chain Monitoring
 status: ready_to_plan
 stopped_at: Phase 6 complete (2/2) — ready to discuss Phase 7
-last_updated: 2026-12-26T10:03:18.023Z
+last_updated: 2026-12-26T12:18:00.000Z
 last_activity: 2026-12-26
 progress:
   total_phases: 7
@@ -64,3 +64,9 @@ Last activity: 2026-12-26 — [Phase 6 verified](phases/06-mcp-server-discovery-
 Last session: 2026-12-26T10:03:18.023Z
 Stopped at: Phase 6 complete (2/2) — ready to discuss Phase 7
 Resume file: None
+
+## Quick Tasks Completed
+
+| ID | Date | Description | Status |
+|---|---|---|---|
+| `261226-oog` | 2026-12-26 | Harden `.gitignore` and add `.gitattributes` to exclude local tooling, caches, and secrets (GitHub prep step 1) | Complete |
