@@ -11,7 +11,7 @@
 ### MCP Server Discovery & Inventory (`DISC`)
 
 - [x] **DISC-01** — Sync MCP server listings from the Official MCP Registry `v0.1` (`updated_since` incremental cursor + `version=latest` checkpointing) into an isolated `.chainpulse/inventory.duckdb` using `collector_runs` / `sync_checkpoints`, without touching v1.0 catalogs or executing fetched code.
-- [ ] **DISC-02** — Import secondary MCP seeds from `modelcontextprotocol/servers`, `docker/mcp-registry`, `punkpeye/awesome-mcp-servers`, and npm Search API (`/-/v1/search`), normalizing and deduplicating projects by canonical lowercase `github.com/{owner}/{repo}` (+ optional monorepo path) while retaining per-registry `project_listings` provenance and lifecycle status (`active`/`deprecated`/`deleted`).
+- [x] **DISC-02** — Import secondary MCP seeds from `modelcontextprotocol/servers`, `docker/mcp-registry`, `punkpeye/awesome-mcp-servers`, and npm Search API (`/-/v1/search`), normalizing and deduplicating projects by canonical lowercase `github.com/{owner}/{repo}` (+ optional monorepo path) while retaining per-registry `project_listings` provenance and lifecycle status (`active`/`deprecated`/`deleted`).
 - [x] **DISC-03** — Explicitly classify remote-only entries (`remotes[]` with no repository/package) as `hosted_service` (`unchecked`) and record `mcpb` package references as inventory-only (`unchecked`) without probing live remote endpoints.
 - [x] **DISC-04** — Support an offline fixture refresh mode (`inventory-refresh --offline`) and report full-registry breakdown counts (remote-only vs. repo-backed vs. `npm`/`pypi`/`mcpb`) plus observed throttling warnings.
 
@@ -101,7 +101,7 @@
 | Requirement | Phase | Status |
 |---|---|---|
 | DISC-01 | Phase 6 | Complete |
-| DISC-02 | Phase 6 | Pending |
+| DISC-02 | Phase 6 | Complete |
 | DISC-03 | Phase 6 | Complete |
 | DISC-04 | Phase 6 | Complete |
 | MANF-01 | Phase 7 | Pending |

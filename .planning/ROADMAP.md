@@ -21,7 +21,7 @@ See [Phase 5 verification](phases/05-dashboard-and-project-trends/05-VERIFICATIO
 
 ## Active Milestone: v2.0 MCP & AI Agent Supply Chain Monitoring (Phases 6–12)
 
-- [ ] **Phase 6: MCP Server Discovery & Inventory** — Build a deduplicated, offline-reproducible MCP server inventory in `.chainpulse/inventory.duckdb`.
+- [x] **Phase 6: MCP Server Discovery & Inventory** — Build a deduplicated, offline-reproducible MCP server inventory in `.chainpulse/inventory.duckdb`. (completed 2026-12-26)
 - [ ] **Phase 7: Manifest Collection & Dependency Mapping** — Collect commit-pinned lockfiles, range manifests, and fallback SBOMs without executing code.
 - [ ] **Phase 8: Vulnerability, Malware & Provenance Correlation** — Correlate collected dependencies via v1.0 engine + `deps.dev` `GetVersion` and provenance signals.
 - [ ] **Phase 9: AI Agent Discovery & Ecosystem Integration** — Add core AI agent frameworks, awesome lists, and Hugging Face Spaces under a 5-class taxonomy.
@@ -40,10 +40,10 @@ See [Phase 5 verification](phases/05-dashboard-and-project-trends/05-VERIFICATIO
 
 **Requirements:** DISC-01, DISC-02, DISC-03, DISC-04
 
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 
 - [x] Wave 1 · [06-01 Inventory store and Official MCP Registry v0.1](phases/06-mcp-server-discovery-and-inventory/06-01-PLAN.md) — Isolated `inventory.duckdb`, canonical dedup, `updated_since` checkpointing, `hosted_service`/`mcpb` classification, offline fixture.
-- [ ] Wave 2 · [06-02 Secondary MCP seeds, CLI and offline demo](phases/06-mcp-server-discovery-and-inventory/06-02-PLAN.md) — Reference/Docker/Awesome/npm collectors, cross-source dedup, CLI commands, `examples/inventory_demo.py`.
+- [x] Wave 2 · [06-02 Secondary MCP seeds, CLI and offline demo](phases/06-mcp-server-discovery-and-inventory/06-02-PLAN.md) — Reference/Docker/Awesome/npm collectors, cross-source dedup, CLI commands, `examples/inventory_demo.py`.
 
 **Success Criteria:**
 1. Sync Official MCP Registry `v0.1` via `updated_since` and `version=latest` with resumable `sync_checkpoints` / `collector_runs` into isolated `.chainpulse/inventory.duckdb`, leaving v1.0 catalogs untouched.
@@ -144,7 +144,7 @@ See [Phase 5 verification](phases/05-dashboard-and-project-trends/05-VERIFICATIO
 | 3. Explainable triage | v1.0 | 2/2 | Complete | 2026-12-25 |
 | 4. PyPI and coverage | v1.0 | 2/2 | Complete | 2026-12-25 |
 | 5. Dashboard and project trends | v1.0 | 2/2 | Complete | 2026-12-25 |
-| 6. MCP Server Discovery & Inventory | v2.0 | 1/2 | In Progress | — |
+| 6. MCP Server Discovery & Inventory | v2.0 | 2/2 | Complete | 2026-12-26 |
 | 7. Manifest Collection & Dependency Mapping | v2.0 | 0/— | Pending | — |
 | 8. Vulnerability, Malware & Provenance Correlation | v2.0 | 0/— | Pending | — |
 | 9. AI Agent Discovery & Ecosystem Integration | v2.0 | 0/— | Pending | — |
