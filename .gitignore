@@ -62,3 +62,6 @@ Desktop.ini
 *.tmp
 *.bak
 *.orig
+
+# Local generated binary documentation (kept locally, excluded from Git)
+docs/ChainPulse_Phase1_Guide.pdf
