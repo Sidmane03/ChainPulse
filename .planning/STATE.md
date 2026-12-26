@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: MCP & AI Agent Supply Chain Monitoring
-status: ready_to_execute
-stopped_at: Phase 6 planned (2 plans ready for Wave 1 → Wave 2 execution)
-last_updated: 2026-12-26T08:53:00.000Z
-last_activity: 2026-12-26 -- Phase 6 researched (8,000-entry live probe) and planned (06-01, 06-02)
+status: executing
+stopped_at: Completed 06-01-PLAN.md
+last_updated: "2026-12-26T09:51:18.368Z"
+last_activity: 2026-12-26
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 2
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -24,10 +24,10 @@ See [PROJECT.md](PROJECT.md) and [REQUIREMENTS.md](REQUIREMENTS.md).
 
 ## Current Position
 
-Phase: 6 (MCP Server Discovery & Inventory)
-Plan: 0 of 2 complete (06-01, 06-02 planned)
+Phase: 06 (MCP Server Discovery & Inventory) — EXECUTING
+Plan: 2 of 2
 Status: Ready to execute
-Last activity: 2026-12-26 — Phase 6 planned (8,000-entry Official MCP Registry probe + plan check passed)
+Last activity: 2026-12-26
 
 ## Previous Milestone
 
@@ -44,6 +44,8 @@ Last activity: 2026-12-26 — Phase 6 planned (8,000-entry Official MCP Registry
 - [v2.0 kickoff, 2026-12-26]: Support optional `GITHUB_TOKEN` env var (60 req/hr unauth, 5,000 req/hr auth). Keep Glama and PulseMCP out of Phase 6 core (optional future adapters). Exclude Smithery (sunset Oct 31, 2026).
 - [Phase 6 planning, 2026-12-26]: Live 8,000-entry Official MCP Registry probe found 58.7% remote-only, 33.1% repo-only, 6.5% repo+pkg, 1.5% pkg-only, and 96 `mcpb` vs 81 `pypi` entries (~36% GitHub repo sharing across listings). Keep Phase 6 schema minimal (4 tables) and isolate `--offline`/`--demo` in `.chainpulse/inventory-demo.duckdb`.
 
+- [Phase 6 execution] Store validated capped pages without moving the last complete checkpoint. A superseded run cannot publish stale data.
+
 ## Approval gates
 
 1. Requirements and roadmap approved on 2026-12-24 (v1.0).
@@ -55,8 +57,10 @@ Last activity: 2026-12-26 — Phase 6 planned (8,000-entry Official MCP Registry
 7. Milestone v2.0 summary approved on 2026-12-26 (Phases 6–12, skipping redundant GSD research, optional `GITHUB_TOKEN`, Glama/PulseMCP deferred from Phase 6 core).
 8. Milestone v2.0 requirements (28 REQs) and roadmap (Phases 6–12) approved on 2026-12-26.
 
+9. The user requested execution of both approved Phase 6 plans on 2026-12-26.
+
 ## Session Continuity
 
-Last session: 2026-12-26T08:53:00.000Z
-Stopped at: Phase 6 planned (06-01, 06-02); ready to execute Phase 6.
-Resume file: .planning/phases/06-mcp-server-discovery-and-inventory/06-01-PLAN.md
+Last session: 2026-12-26T09:51:18.350Z
+Stopped at: Completed 06-01-PLAN.md
+Resume file: .planning/phases/06-mcp-server-discovery-and-inventory/06-02-PLAN.md
