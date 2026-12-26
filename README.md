@@ -14,6 +14,33 @@ $py = ".\.venv\Scripts\python.exe"
 
 Existing installations should repeat the pip install command to pick up the Python `packaging` library. In a new terminal set `$py` again or use the interpreter path directly. Install only ChainPulse's own dependencies. The scanner never installs packages from the input files.
 
+## Explore the MCP server inventory
+
+Try the five synthetic sources without network access. The example has 14 listings for nine projects. Four listings point to the same notes repository. The two reference servers share a repository but use different directories.
+
+```powershell
+& $py -m chainpulse inventory-refresh --offline
+& $py -m chainpulse inventory-status --demo --json
+& $py -m chainpulse inventory-show demo.example/notes --demo
+& $py -m examples.inventory_demo
+```
+
+The offline commands use `.chainpulse/inventory-demo.duckdb`. The standalone example works in a temporary directory and simulates HTTP 429 to show how the last successful data survives a failed refresh.
+
+To try a limited live refresh and inspect locally saved results, run
+
+```powershell
+& $py -m chainpulse inventory-refresh --source official reference --max-pages 2
+& $py -m chainpulse inventory-status
+& $py -m chainpulse inventory-show filesystem
+```
+
+Omit `--source` to collect all five sources. The available names are `official` ([Official MCP Registry](https://modelcontextprotocol.io/registry/registry-aggregators), CC0 1.0 metadata), `reference` ([reference servers](https://github.com/modelcontextprotocol/servers)), `docker` ([archived Docker registry](https://github.com/docker/mcp-registry), historical data), `awesome` ([Awesome MCP Servers](https://github.com/punkpeye/awesome-mcp-servers)) and `npm` (the first 250 [npm search results](https://registry.npmjs.org/-/v1/search?text=mcp-server&size=250)). Secondary listings are discovery leads. Their presence does not verify that a package implements MCP or is still maintained. A missing entry in a later search does not imply deletion. Only explicit lifecycle changes update a listing's status.
+
+The first full Official Registry refresh can take several minutes. A cap saves partial results and leaves the previous checkpoint intact. Rerun without `--max-pages` to finish. Subsequent full refreshes replay the last minute of source updates to cover timestamp boundaries. A failed source returns a nonzero exit code after the other sources finish. Check the latest warnings before retrying. The optional `GITHUB_TOKEN` environment variable is used only for the GitHub REST request for reference servers.
+
+The live store is `.chainpulse/inventory.duckdb`, separate from advisory catalogs and scan history. Run one refresh at a time. Project counts combine GitHub and GitLab links by repository and subdirectory. Package counts include a type once per listing, so a project can contribute more than once. Look up a project by its ID or any of its listing names. Remote-only projects appear as `hosted_service`. Bundles, container images and Cargo packages are inventory metadata only. `pending_manifest` means dependency collection has yet to run. ChainPulse never contacts listed remote servers, downloads their packages or runs their commands.
+
 ## Open the local dashboard
 
 After setup, run this from the repository root. No login, deployment or online refresh is needed to try the example.

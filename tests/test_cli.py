@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -45,6 +46,46 @@ class CliTests(unittest.TestCase):
 
     def test_terminal_controls(self):
         self.assertEqual(clean("ab\x1b\n\u202e!"), "ab   !")
+
+    def test_inventory_offline_session(self):
+        with patch("httpx.Client", side_effect=AssertionError("network")):
+            self.assertIn("No inventory", self.invoke("inventory-status", code=1))
+            self.assertFalse((self.cwd / ".chainpulse").exists())
+            first = self.invoke("inventory-refresh", "--offline")
+            for part in ("projects=9", "listings=14", "remote-only=1", "repo-backed=4",
+                         "npm=2", "pypi=1", "mcpb=1", "docker (archived)", "hosted_service=1"):
+                self.assertIn(part, first)
+            repeat = self.invoke("inventory-refresh", "--offline", "--source", "official", "npm")
+            self.assertIn("unchanged=9", repeat)
+            data = json.loads(self.invoke("inventory-status", "--demo", "--json"))
+            self.assertEqual(data["coverage"], {"pending_manifest": 4, "unchecked": 5})
+            self.assertEqual(data["by_source"]["official"]["listings"], 9)
+            notes = self.invoke("inventory-show", "@example/notes", "--demo")
+            for key in ("official", "awesome", "docker", "npm", "https://github.com/example/notes"):
+                self.assertIn(key, notes)
+            uuid = notes.splitlines()[0].split(" | ")[1]
+            self.assertEqual(self.invoke("inventory-show", uuid, "--demo"), notes)
+            self.assertIn("unchecked", self.invoke("inventory-show", "demo.example/hosted", "--demo"))
+            self.assertIn("No matching", self.invoke("inventory-show", "absent", "--demo", code=1))
+            self.assertIn("No inventory", self.invoke("inventory-status", code=1))
+            self.assertEqual([p.name for p in (self.cwd / ".chainpulse").iterdir()],
+                             ["inventory-demo.duckdb"])
+
+    def test_inventory_source_selection_and_controls(self):
+        from chainpulse import inventory
+
+        self.assertIn("must be positive", self.cli("inventory-refresh", "--max-pages", "0", code=2))
+        self.invoke("inventory-refresh", "--source", "reference", "--offline")
+        self.assertEqual(json.loads(self.invoke("inventory-status", "--demo", "--json"))["sources"],
+                         {"reference": 2})
+        name = "unsafe\x1b[31m\n\u202ename"
+        with chdir(self.cwd):
+            row = inventory.listing("test", name, "url\x1b[31m")
+            inventory.collect(inventory.store_path(), "test", lambda _: ([row], True))
+        output = self.invoke("inventory-show", name)
+        self.assertNotIn("\x1b", output)
+        self.assertNotIn("\u202e", output)
+        self.assertIn("unsafe [31m  name", output)
 
     def test_broken_bundle_is_a_visible_attempt(self):
         self.invoke()

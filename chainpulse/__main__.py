@@ -1,4 +1,4 @@
-"""Refresh OSV advisories and inspect local npm and PyPI dependencies."""
+"""Inspect local npm and PyPI dependencies and maintain a public MCP server inventory."""
 
 import argparse
 import json
@@ -44,9 +44,106 @@ def show(db, key):
     return 0
 
 
+def inventory_status(data, demo):
+    def counts(group, required=()):
+        return " ".join(f"{k}={group.get(k, 0)}" for k in sorted(set(group) | set(required)))
+
+    print("ChainPulse | MCP inventory |", "offline example" if demo else "live sources")
+    print(clean(f"projects={data['projects']} remote-only={data['remote_only']} "
+                f"repo-backed={data['repo_backed']} | {counts(data['project_types'])}"))
+    print(clean(f"Coverage | {counts(data['coverage'])}"))
+    print(clean(f"listings={data['listings']} | {counts(data['lifecycle'])}"))
+    kinds = ("npm", "pypi", "mcpb")
+    print(clean(f"Package types per listing | {counts(data['packages'], kinds)}"))
+    checkpoints = {c["source_name"]: c for c in data["checkpoints"]}
+    for run in data["runs"]:
+        source = run["source_name"]
+        title = "docker (archived)" if source == "docker" else source
+        print(clean(f"{title} | {run['status']} at {run['finished_at'] or run['started_at']} | "
+                    f"checked={run['items_checked']} inserted={run['items_inserted']} "
+                    f"updated={run['items_updated']} unchanged={run['items_unchanged']}"))
+        group = data["by_source"].get(source)
+        if group:
+            print(clean(f"  Saved listings={group['listings']} remote-only={group['remote_only']} "
+                        f"repo-backed={group['repo_backed']} | {counts(group['packages'], kinds)}"))
+        if source in checkpoints:
+            point = checkpoints[source]
+            print(clean(f"  Last complete refresh {point['last_success_at']}" +
+                        (f" | updated_since={point['updated_since']}" if point["updated_since"] else "")))
+        for warning in run["warnings"] or ([run["reason"]] if run["reason"] else []):
+            print(clean(f"  Warning | {warning}"))
+
+
+def inventory_show(project):
+    print(clean(f"{project['display_name']} | {project['project_id']}"))
+    print(clean(f"{project['project_type']} | {project['classification_source']} | "
+                f"{project['coverage_status']}"))
+    if project["canonical_repo_url"]:
+        print(clean(f"Repository {project['canonical_repo_url']} "
+                    f"{project['monorepo_path'] or ''}"))
+    print(clean(f"First seen {project['first_seen_at']} | last checked {project['last_checked_at']}"))
+    for row in project["listings"]:
+        print(clean(f"{row['registry_source']} | {row['external_id']} | "
+                    f"{row['version'] or 'no version'} | {row['lifecycle_status']} | "
+                    f"{row['coverage_status']}"))
+        print(clean(f"  {row['listing_url']}"))
+        for field in ("source_published_at", "source_updated_at", "status_changed_at",
+                      "is_latest", "collected_at", "raw_hash"):
+            if row[field] is not None:
+                print(clean(f"  {field}={row[field]}"))
+        for field in ("packages", "remotes"):
+            if row[field]:
+                print(clean(f"  {field}={json.dumps(row[field], sort_keys=True)}"))
+
+
+def inventory_command(args):
+    from . import inventory, mcp_seeds
+
+    path = inventory.store_path(args.demo)
+    runs = []
+    try:
+        if args.command == "inventory-refresh":
+            runs = mcp_seeds.refresh(args.source, offline=args.demo, max_pages=args.max_pages)
+        if not path.exists():
+            suffix = " --offline" if args.demo else ""
+            print(f"No inventory. Run inventory-refresh{suffix} first.", file=sys.stderr)
+            return 1
+        if args.command == "inventory-show":
+            project = inventory.show(path, args.key)
+            if not project:
+                print("No matching inventory project.", file=sys.stderr)
+                return 1
+            inventory_show(project)
+        else:
+            data = inventory.summary(path)
+            if args.command == "inventory-status" and args.json:
+                print(json.dumps(data, indent=2, sort_keys=True))
+            else:
+                inventory_status(data, args.demo)
+        return int(any(r["status"] in ("failed", "interrupted") for r in runs))
+    except (duckdb.Error, OSError, ValueError) as exc:
+        print(clean(f"Inventory unavailable | {exc}"), file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("Inventory refresh interrupted. Retry the same command.", file=sys.stderr)
+        return 130
+
+
 def main(argv=None):
+    from .mcp_seeds import SOURCES
+
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command")
+    collect = commands.add_parser("inventory-refresh", help="Refresh public MCP server listings")
+    collect.add_argument("--offline", dest="demo", action="store_true", help="Use isolated demo data")
+    collect.add_argument("--source", choices=SOURCES, nargs="+", action="extend", help="Default is all")
+    collect.add_argument("--max-pages", type=int, help="Cap Official Registry pages without checkpointing")
+    summary = commands.add_parser("inventory-status", help="Read inventory counts and latest runs")
+    summary.add_argument("--json", action="store_true")
+    project = commands.add_parser("inventory-show", help="Inspect a project and its source listings")
+    project.add_argument("key", metavar="id-or-name")
+    for command in (summary, project):
+        command.add_argument("--demo", action="store_true", help="Read the isolated offline inventory")
     dashboard = commands.add_parser("dashboard", help="Open local history and scan files in a browser")
     dashboard.add_argument("--demo", action="store_true", help="Start with the isolated offline example")
     dashboard.add_argument("--port", type=int, default=8765, help="Local port (default 8765)")
@@ -72,6 +169,10 @@ def main(argv=None):
     for command in (sync, status, detail):
         command.add_argument("--live", action="store_true", help="Use the separate OSV live store")
     args = parser.parse_args(argv)
+    if args.command in ("inventory-refresh", "inventory-status", "inventory-show"):
+        if args.command == "inventory-refresh" and args.max_pages is not None and args.max_pages < 1:
+            parser.error("--max-pages must be positive")
+        return inventory_command(args)
     if args.command == "dashboard":
         from .dashboard import serve
         try:

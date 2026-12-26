@@ -377,7 +377,9 @@ def summary(path):
             SEMI JOIN project_listings USING (project_id)
         """))
         listings = db.execute("""
-            SELECT registry_source, lifecycle_status, packages_json FROM project_listings
+            SELECT registry_source, lifecycle_status, packages_json, project_type,
+                   canonical_repo_url IS NOT NULL
+            FROM project_listings JOIN projects USING (project_id)
         """).fetchall()
         runs = _records(db.execute("""
             SELECT * FROM collector_runs
@@ -387,16 +389,26 @@ def summary(path):
         checkpoints = _records(db.execute("SELECT * FROM sync_checkpoints ORDER BY source_name"))
     types = Counter(p["project_type"] for p in projects)
     packages = Counter()
-    for _, _, data in listings:
-        packages.update({pkg["registryType"] for pkg in json.loads(data)})
+    by_source = {}
+    for source, _, data, kind, repo in listings:
+        group = by_source.setdefault(source, {
+            "listings": 0, "remote_only": 0, "repo_backed": 0, "packages": Counter(),
+        })
+        group["listings"] += 1
+        group["remote_only"] += kind == "hosted_service"
+        group["repo_backed"] += repo
+        kinds = {pkg["registryType"] for pkg in json.loads(data)}
+        group["packages"].update(kinds)
+        packages.update(kinds)
     return {
         "projects": len(projects), "listings": len(listings),
         "remote_only": types["hosted_service"],
         "repo_backed": sum(p["canonical_repo_url"] is not None for p in projects),
         "project_types": dict(types), "packages": dict(packages),
         "coverage": dict(Counter(p["coverage_status"] for p in projects)),
-        "sources": dict(Counter(source for source, _, _ in listings)),
-        "lifecycle": dict(Counter(status for _, status, _ in listings)),
+        "sources": {source: group["listings"] for source, group in by_source.items()},
+        "by_source": by_source,
+        "lifecycle": dict(Counter(row[1] for row in listings)),
         "runs": [_run(r) for r in runs], "checkpoints": checkpoints,
     }
 
