@@ -4,7 +4,7 @@ milestone: v2.0
 milestone_name: MCP & AI Agent Supply Chain Monitoring
 status: ready_to_plan
 stopped_at: Phase 6 complete (2/2) — ready to discuss Phase 7
-last_updated: 2026-12-26T12:18:00.000Z
+last_updated: 2026-12-26T14:08:00.000Z
 last_activity: 2026-12-26
 progress:
   total_phases: 7
@@ -70,3 +70,4 @@ Resume file: None
 | ID | Date | Description | Status |
 |---|---|---|---|
 | `261226-oog` | 2026-12-26 | Harden `.gitignore` and add `.gitattributes` to exclude local tooling, caches, and secrets (GitHub prep step 1) | Complete |
+| `261226-r7s` | 2026-12-26 | Complete GitHub readiness: layout/docs, `pyproject.toml`/`.env.example`, `LICENSE`/docs/`README.md`, CI workflow, and 70/70 tests | Complete |
