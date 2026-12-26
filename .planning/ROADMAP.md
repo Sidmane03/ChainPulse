@@ -1,14 +1,13 @@
 # Roadmap: ChainPulse
 
-**Approved** · 2026-12-24 · 21 MVP requirements across five increments
+**v1.0 Approved:** 2026-12-24 (Complete — 21/21 requirements, Phases 1–5)
+**v2.0 Approved:** 2026-12-26 (Active — 28/28 requirements, Phases 6–12)
 
 ## Overview
 
-The MVP moves from a small local advisory import to a dashboard that answers two questions. Which recorded versions deserve attention first? What changed since the last complete scan?
+Milestone v1.0 delivered the deterministic local intelligence engine and dashboard. Milestone v2.0 connects that engine to public MCP servers and AI agents with zero recurring cost, zero code execution, and bitemporal retrospective exposure tracking — grounded in [docs/research/v2/](../docs/research/v2/README.md) and [live API probes (2026-12-26)](../docs/research/v2/10-empirical-probe-2026-12-26.md).
 
-**Approval history** — The user approved the roadmap and requested execution of the two Phase 1 plans on 2026-12-24.
-
-## Phases
+## Completed Milestone: v1.0 MVP (Phases 1–5)
 
 - [x] **Phase 1: Repeatable OSV import** — Inspect a small, refreshable set of npm advisories locally. (completed 2026-12-24)
 - [x] **Phase 2: First npm project report** — Identify affected npm versions recorded in a local lockfile. (completed 2026-12-24)
@@ -16,122 +15,134 @@ The MVP moves from a small local advisory import to a dashboard that answers two
 - [x] **Phase 4: PyPI and coverage** — Analyze pinned Python dependencies alongside npm and see what was checked. (completed 2026-12-25)
 - [x] **Phase 5: Dashboard and project trends** — Triage a local project and see how its findings changed across scans. (completed 2026-12-25)
 
-## Phase Details
+See [Phase 5 verification](phases/05-dashboard-and-project-trends/05-VERIFICATION.md) and `.planning/phases/01-*`..`05-*` for full v1.0 records.
 
-### Phase 1: Repeatable OSV import
-**Goal:** Inspect a small, refreshable set of npm advisories locally.
+---
 
-**Mode:** mvp
+## Active Milestone: v2.0 MCP & AI Agent Supply Chain Monitoring (Phases 6–12)
 
-**Depends on:** None
+- [ ] **Phase 6: MCP Server Discovery & Inventory** — Build a deduplicated, offline-reproducible MCP server inventory in `.chainpulse/inventory.duckdb`.
+- [ ] **Phase 7: Manifest Collection & Dependency Mapping** — Collect commit-pinned lockfiles, range manifests, and fallback SBOMs without executing code.
+- [ ] **Phase 8: Vulnerability, Malware & Provenance Correlation** — Correlate collected dependencies via v1.0 engine + `deps.dev` `GetVersion` and provenance signals.
+- [ ] **Phase 9: AI Agent Discovery & Ecosystem Integration** — Add core AI agent frameworks, awesome lists, and Hugging Face Spaces under a 5-class taxonomy.
+- [ ] **Phase 10: MCP Metadata, Script & Provenance Drift Monitoring** — Track `server.json`, script, maintainer, permission, and static tool diffs as `Review` signals.
+- [ ] **Phase 11: Retrospective Exposure Intelligence & Local Alerts** — Enable bitemporal Monday-scan vs. Friday-advisory correlation and disappearance reasons.
+- [ ] **Phase 12: Advanced Dashboard, Timeline & Export** — Deliver Inventory browser, Timeline/Drift UI, CycloneDX 1.7 JSON export, and offline `--demo-v2`.
 
-**Requirements:** SYNC-01, SYNC-02, SYNC-03
+---
 
-**Plans:** 2/2 plans complete
+## Phase Details (v2.0)
 
-- [x] Wave 1 · [01-01 Offline import and inspection](phases/01-repeatable-osv-import/01-01-PLAN.md) — Persist five records, replay changes and inspect saved evidence.
-- [x] Wave 2 · [01-02 Live refresh and recovery](phases/01-repeatable-osv-import/01-02-PLAN.md) — Reuse the first plan's importer, isolate live data and prove retry behavior.
+### Phase 6: MCP Server Discovery & Inventory
+**Goal:** Build a deduplicated, offline-reproducible MCP server inventory in `.chainpulse/inventory.duckdb`.
 
-**Success Criteria**:
+**Depends on:** Phase 5 (v1.0 complete)
 
-1. Inspect an npm sample import with its scope, IDs, source links, counts and collection time. Source publication and modification dates remain distinct and absent dates remain unknown.
-2. Replay the same input, then introduce two changes with the same timestamp. Only the changed records are updated, exactly once each.
-3. Interrupt a refresh and retry. The resulting records match a clean uninterrupted run and the failed run remains visible.
+**Requirements:** DISC-01, DISC-02, DISC-03, DISC-04
 
-### Phase 2: First npm project report
-**Goal:** Identify affected npm versions recorded in a local lockfile.
+**Success Criteria:**
+1. Sync Official MCP Registry `v0.1` via `updated_since` and `version=latest` with resumable `sync_checkpoints` / `collector_runs` into isolated `.chainpulse/inventory.duckdb`, leaving v1.0 catalogs untouched.
+2. Ingest secondary seeds (`modelcontextprotocol/servers`, `docker/mcp-registry`, `punkpeye/awesome-mcp-servers`, npm Search API) and deduplicate by normalized `github.com/{owner}/{repo}` (+ optional monorepo path) while keeping per-registry `project_listings` provenance and lifecycle status.
+3. Remote-only entries (`remotes[]` with no repo/package) are labeled `hosted_service` (`unchecked`) and `mcpb` packages are recorded as inventory-only (`unchecked`) with zero probing of live remote URLs.
+4. `inventory-refresh --offline` reproduces the fixture inventory and prints ecosystem breakdown counts (remote-only vs. repo-backed vs. `npm`/`pypi`/`mcpb`) and throttling warnings.
 
-**Mode:** mvp
+### Phase 7: Manifest Collection & Dependency Mapping
+**Goal:** Collect commit-pinned lockfiles, range-only manifests, and optional GitHub Async SBOM fallbacks without executing third-party code.
 
-**Depends on:** Phase 1
+**Depends on:** Phase 6
 
-**Requirements:** DATA-01, DATA-02, NPM-01, NPM-02
+**Requirements:** MANF-01, MANF-02, MANF-03, MANF-04, MANF-05
 
-**Plans:** 2/2 plans complete
+**Success Criteria:**
+1. Shared polite HTTPX client supports optional `GITHUB_TOKEN` env var (never stored in DuckDB), `ETag`/`304`, `Retry-After`/backoff, byte caps, and safe same-host `301` redirect handling for renamed/transferred GitHub repos.
+2. Recursive commit-pinned Git Trees (`git/trees/{sha}?recursive=1`) locate monorepo subdirectory manifests and store immutable `commit_sha`, `content_sha256`, and `parser_version` with zero code execution.
+3. Local parsers handle `pnpm-lock.yaml`, `uv.lock`, and `poetry.lock` alongside existing `package-lock.json` v3 and exact `requirements.txt`, emitting canonical ECMA-427 `purl` identifiers while retaining SemVer/PEP 440 matching.
+4. Range-only `package.json`/`pyproject.toml` entries record `Potential Exposure` (`unpinned_range`), and optional GitHub Async SBOM fallback (`generate-report` → `fetch-report/{sbom_uuid}`) labels `source_kind` distinctly with safe redirect handling.
 
-- [x] [02-01 npm catalog and alias groups](phases/02-first-npm-project-report/02-01-PLAN.md)
-- [x] [02-02 lockfile report and history](phases/02-first-npm-project-report/02-02-PLAN.md)
+### Phase 8: Vulnerability, Malware & Provenance Correlation
+**Goal:** Correlate inventory dependency observations offline against v1.0 threat catalogs and enrich releases with `deps.dev` `GetVersion` and provenance signals.
 
-**Success Criteria**
+**Depends on:** Phase 7
 
-1. Refresh the npm dataset and inspect a local report for a v3 lockfile with scoped, nested and multiple recorded versions.
-2. An affected version appears and a version at the fixed boundary does not. Unsupported entries are identified.
-3. Two aliased advisories yield one finding for the same package version with both references. A related but distinct advisory stays separate.
-4. Withdraw a fixture advisory that no longer carries ecosystem metadata and confirm its evidence stops contributing to active matches.
-5. Trace both matched and unmatched versions to a dated input and a stable project ID and type. Rechecking a changed file preserves the earlier observations.
+**Requirements:** CORR-01, CORR-02, CORR-03, CORR-04
 
-### Phase 3: Explainable triage
-**Goal:** Decide which npm findings need attention first and understand why.
+**Success Criteria:**
+1. Offline correlation matches inventory observations against `.chainpulse/npm.duckdb`, `pypi.duckdb`, `kev.duckdb`, `epss.duckdb`, and `triage-v1`, outputting explicit `Confirmed dependency match` vs. `Potential exposure` grades without altering v1.0 ranking rules.
+2. Zero-auth `deps.dev` v3 `GetVersion` enrichment captures SPDX licenses, deprecation status/reason, `advisoryKeys`, `attestations`, `slsaProvenances`, and direct requirement metadata without calling discontinued post-Dec-14-2026 transitive graph endpoints.
+3. Native npm attestation and PyPI PEP 740 presence checks plus opportunistic OpenSSF Scorecard lookups store missing Scorecard results as `not indexed` / `unknown` (never `0`).
+4. A reproducible read-only check compares fresh `npm-refresh` against GHSA `type=malware` (deduplicated by `(ecosystem, normalized_package, version)`) and documents whether extra vulnerability feeds (e.g., `cvelistV5`) are justified.
 
-**Mode:** mvp
+### Phase 9: AI Agent Discovery & Ecosystem Integration
+**Goal:** Extend discovery to open-source AI agent frameworks, curated collections, and Hugging Face Spaces while enforcing a 5-class project taxonomy.
 
-**Depends on:** Phase 2
+**Depends on:** Phase 6 (and reuses Phase 7–8 pipelines)
 
-**Requirements:** INTEL-01, INTEL-02, INTEL-03, RISK-01, RISK-02
+**Requirements:** AGENT-01, AGENT-02, AGENT-03
 
-**Plans:** 2/2 plans complete
+**Success Criteria:**
+1. Baseline seed catalog tracks core frameworks (`langgraph`, `crewai`, `autogen`, `google-adk`, `openai-agents`, `pydantic-ai`, `smolagents`, `mastra`, `llama-index`) plus `e2b-dev/awesome-ai-agents` and `slavakurilyak/awesome-ai-agents`.
+2. Hugging Face Hub API (`/api/spaces`) collector respects 5-minute rate-limit windows and per-repo YAML frontmatter licenses with zero execution of Spaces code.
+3. Deterministic classification assigns `project_type` (`mcp_server`, `agent_framework`, `agent_app`, `agent_tool`, `hosted_service`) and `classification_source` (`registry_explicit`, `curated_seed`, `manifest_heuristic`) to every inventory row.
 
-**Success Criteria**
+### Phase 10: MCP Metadata, Script & Provenance Drift Monitoring
+**Goal:** Monitor static metadata, maintainer, install-script, provenance, permission, and source-level tool-definition changes strictly as separate `Review` signals.
 
-1. Refresh KEV and EPSS independently. Inspect dates, severity provenance and reasons next to each enriched result.
-2. A malicious package report lacking a CVE remains visible. Missing scores display as unknown, including during a failed refresh with no prior snapshot.
-3. Repeat a report with unchanged inputs and get the same order and reasons. Changing a single signal in the example produces the documented effect.
+**Depends on:** Phase 8
 
-### Phase 4: PyPI and coverage
-**Goal:** Analyze pinned Python dependencies alongside npm and see what was checked.
+**Requirements:** DRIFT-01, DRIFT-02, DRIFT-03, DRIFT-04
 
-**Mode:** mvp
+**Success Criteria:**
+1. Canonicalized `server.json` snapshots and SHA-256 hashes emit field-level `DRIFT_EVENTS` on changes without duplicating unchanged checks.
+2. Detects `maintainers[]` changes, install lifecycle script additions (`preinstall`/`postinstall`, `binding.gyp`), loss of provenance attestations across releases, and release-vs-tag mismatches.
+3. Diffs declared permission/config fields (env vars, `remotes[]`, Dockerfile privilege/volume flags, GitHub Actions `permissions:`) and optional static Python AST tool definitions (`description_sha256`, `schema_sha256`, annotations) without invoking tools.
+4. All drift findings appear strictly under separate `Review` / informational signals — never mutating `triage-v1` malware/KEV ranks or claiming runtime dynamic `tools/list` poisoning coverage.
 
-**Depends on:** Phase 3
+### Phase 11: Retrospective Exposure Intelligence & Local Alerts
+**Goal:** Enable append-only bitemporal evaluation linking prior dependency snapshots to newly published advisories and `MAL-` reports, with actionable local alerts.
 
-**Requirements:** PYPI-01, PYPI-02, COVER-01
+**Depends on:** Phase 8, Phase 10
 
-**Plans:** 2/2 plans complete
+**Requirements:** RETRO-01, RETRO-02, RETRO-03, RETRO-04
 
-**Success Criteria**
+**Success Criteria:**
+1. Append-only `RETRO_EVALUATIONS` keep `source_event_at`, `observed_at`, `advisory_published_at`, and `advisory_modified_at` distinct; an offline Monday-scan → Friday-`MAL-` → Saturday-reevaluation fixture leaves Monday's original scan unchanged.
+2. Reports bounded exposure windows (`first_observed_at`, `last_observed_at`, `advisory_available_at`, snapshot-gap warnings) and distinguishes **introduced in release** from **newly disclosed** findings.
+3. Classifies every `gone` finding with an explicit reason (`version_upgraded_to_fixed`, `dependency_removed`, `advisory_withdrawn`, `advisory_narrowed`, `scope_changed`, or `unknown`).
+4. Local CLI/JSON alert digest lists monitored projects newly matching malicious packages, KEV CVEs, retrospective advisories, or high-signal drift events.
 
-1. Refresh PyPI independently, then inspect matches for normalized names and exact pins, including a fixed boundary and a prerelease case.
-2. Analyze a project with both files. Identical names from different ecosystems stay separate and only listed Python pins count toward coverage.
-3. Compare a complete run with zero findings to an incomplete run containing an unsupported specifier or unavailable source. Counts and warnings explain the difference.
+### Phase 12: Advanced Dashboard, Timeline & Export
+**Goal:** Extend the local stdlib dashboard with an Inventory browser, Server/Agent Timeline & Drift Diff view, CycloneDX 1.7 export, and offline `--demo-v2`.
 
-### Phase 5: Dashboard and project trends
-**Goal:** Triage a local project and see how its findings changed across scans.
+**Depends on:** Phase 9, Phase 10, Phase 11
 
-**Mode:** mvp
+**Requirements:** DASH-01, DASH-02, DASH-03, DASH-04
 
-**Depends on:** Phase 4
+**Success Criteria:**
+1. Inventory browser filters by `project_type`, ecosystem, registry source, coverage status, claim grade (`Confirmed match` / `Potential exposure` / `unchecked`), and provenance posture.
+2. Timeline & Drift Diff view renders commits/releases, dependency changes, advisory publication dates, `RETRO_EVALUATIONS`, and `DRIFT_EVENTS` side-by-side with evidence links and explicit non-causation notices.
+3. CycloneDX 1.7 JSON export (ECMA-424) preserves ECMA-427 `purl`, claim grades, advisory sources, and attribution notices.
+4. `dashboard --demo-v2` reproduces offline synthetic MCP/agent snapshots covering a `MAL-` match, KEV match, `Potential Exposure` range, drift event, and Monday → Friday retrospective timeline with zero network access or LLM.
 
-**Requirements:** UI-01, UI-02, UI-03, HIST-01, HIST-02, DEMO-01
+## Delivery Conventions
 
-**Plans:** 2/2 plans complete
-
-- [x] Wave 1 · [05-01 History and offline example](phases/05-dashboard-and-project-trends/05-01-PLAN.md)
-- [x] Wave 2 · [05-02 Local dashboard](phases/05-dashboard-and-project-trends/05-02-PLAN.md) depends on 05-01.
-
-**Success Criteria**
-
-1. Open a local report, combine and reset filters, and follow a finding to its recorded version, evidence, priority reasons and reported fix if available.
-2. Complete two scans of the same sample project and see priority counts and new, persistent and no-longer-observed findings. A different project never contributes to the comparison.
-3. An incomplete scan displays warnings without replacing the prior complete baseline. One scan alone shows a baseline without an invented trend.
-4. Reproduce the two-scan demonstration offline from the documented examples, with no paid services or LLM.
-
-## Delivery conventions
-
-- Run phases in sequence. Each phase needs focused automated checks, a reproducible offline example and an explanation of significant design choices.
-- Prefer one embedded store and a simple local report until the dashboard needs an API. Use one documented ranking policy with stable tie breaking. Select thresholds with example cases when planning triage.
-- Keep the first history view project-specific. Compare ecosystem, package, recorded version and advisory identity, preserving aliases when the preferred display ID changes. A drop in findings alone does not prove remediation.
-- See [deferred features](REQUIREMENTS.md#v2-requirements) for post-MVP options. No deployment, scheduled jobs or paid services are required.
-
-## After the MVP
-
-Extend the same project history to public or authorized MCP server and agentic AI repositories. First capture revision-linked manifests and metadata snapshots. Then correlate version observations with publication dates, malicious package reports and metadata changes. Show the sources and uncertainty behind each timeline entry, as described in [Project direction](PROJECT.md#post-mvp-direction). No MCP-specific work is part of the five increments.
+- Run phases in sequence. Each phase ships focused automated tests, a reproducible offline example, and rationale for material design choices.
+- Only explicit refresh/collect CLI commands make network requests; correlation, retrospective evaluation, and dashboard views run 100% offline.
+- Keep `triage-v1` deterministic and separate from informational `DRIFT_EVENTS`.
+- Do not modify v1.0 single-writer DuckDB schemas without backwards compatibility; store v2 inventory/metadata in `.chainpulse/inventory.duckdb`.
 
 ## Progress
 
-| Phase | Plans complete | Status | Completed |
-|---|---|---|---|
-| 1. Repeatable OSV import | 2/2 | Complete    | 2026-12-24 |
-| 2. First npm project report | 2/2 | Complete    | 2026-12-24 |
-| 3. Explainable triage | 2/2 | Complete    | 2026-12-25 |
-| 4. PyPI and coverage | 2/2 | Complete    | 2026-12-25 |
-| 5. Dashboard and project trends | 2/2 | Complete    | 2026-12-25 |
+| Phase | Milestone | Plans complete | Status | Completed |
+|---|---|---|---|---|
+| 1. Repeatable OSV import | v1.0 | 2/2 | Complete | 2026-12-24 |
+| 2. First npm project report | v1.0 | 2/2 | Complete | 2026-12-24 |
+| 3. Explainable triage | v1.0 | 2/2 | Complete | 2026-12-25 |
+| 4. PyPI and coverage | v1.0 | 2/2 | Complete | 2026-12-25 |
+| 5. Dashboard and project trends | v1.0 | 2/2 | Complete | 2026-12-25 |
+| 6. MCP Server Discovery & Inventory | v2.0 | 0/— | Pending | — |
+| 7. Manifest Collection & Dependency Mapping | v2.0 | 0/— | Pending | — |
+| 8. Vulnerability, Malware & Provenance Correlation | v2.0 | 0/— | Pending | — |
+| 9. AI Agent Discovery & Ecosystem Integration | v2.0 | 0/— | Pending | — |
+| 10. MCP Metadata, Script & Provenance Drift Monitoring | v2.0 | 0/— | Pending | — |
+| 11. Retrospective Exposure Intelligence & Local Alerts | v2.0 | 0/— | Pending | — |
+| 12. Advanced Dashboard, Timeline & Export | v2.0 | 0/— | Pending | — |
