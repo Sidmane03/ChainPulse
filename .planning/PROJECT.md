@@ -24,7 +24,22 @@ A developer can identify which of their dependencies to investigate first and se
 
 ### Active
 
-All five increments are verified. Review the dashboard with the developer before defining the next milestone.
+## Current Milestone: v2.0 MCP & AI Agent Supply Chain Monitoring
+
+**Goal:** Connect ChainPulse's verified local intelligence engine to the public MCP server and AI agent ecosystem with zero recurring cost, zero execution of scanned projects, and bitemporal retrospective exposure tracking.
+
+**Target features:**
+- Discover publicly listed MCP servers into an isolated local `.chainpulse/inventory.duckdb` using Official MCP Registry `v0.1` (`updated_since`), `modelcontextprotocol/servers`, `docker/mcp-registry`, `punkpeye/awesome-mcp-servers`, and npm Search API (Smithery excluded; Glama/PulseMCP deferred as optional adapters; `hosted_service` and `mcpb` explicitly classified).
+- Collect commit-pinned public dependency manifests and lockfiles via GitHub REST (`ETag`, same-host `301` redirects, optional `GITHUB_TOKEN` env var, recursive `git/trees/{sha}?recursive=1`) without executing code, adding `pnpm-lock.yaml`, `uv.lock`, `poetry.lock`, range-only manifests (`Potential Exposure`), GitHub Async SBOM fallback, and ECMA-427 `purl`.
+- Correlate inventory dependencies against existing OSV/KEV/EPSS/`triage-v1` snapshots (no redundant GHSA PyPI malware importer), enriching with `deps.dev` v3 `GetVersion` (direct requirements, licenses, deprecation, `attestations`, `slsaProvenances` — not discontinued transitive graphs), native npm/PyPI attestation presence checks, and opportunistic OpenSSF Scorecard (`not indexed` when 404).
+- Expand discovery to open-source AI agent frameworks, apps, tools, and Hugging Face Spaces while enforcing a 5-class `project_type` taxonomy.
+- Track static metadata, lifecycle-script, maintainer, permission/env-var, provenance-drop, and optional static tool-definition drift as separate `Review` signals (never claiming runtime tool-poisoning coverage).
+- Preserve append-only retrospective evaluations separating `observed_at` from `advisory_published_at`, classifying introduced vs. newly disclosed findings and disappearance reasons, with local CLI/JSON alerts.
+- Extend the local stdlib dashboard with Inventory, Server Timeline, Drift Diff inspector, Retroactive Exposure view, CycloneDX 1.7 JSON export, and an offline `--demo-v2`.
+
+See research basis in [docs/research/v2/README.md](../docs/research/v2/README.md) and [10-empirical-probe-2026-12-26.md](../docs/research/v2/10-empirical-probe-2026-12-26.md).
+
+*(v1.0 complete: all 5 MVP increments and 21 requirements verified.)*
 
 ### Out of Scope
 
@@ -73,6 +88,11 @@ These fields serve the MVP's project history directly. Defer repository polling,
 | Preserve timestamped evidence across project types | Support later comparisons with newly published reports without adding MCP functionality to the MVP | Selected |
 | Serve local browser assets with the Python standard library | Reuse the scanner and embedded store without a second runtime or build process | Validated in Phase 5 |
 | Defer PostgreSQL, Parquet and GitHub Actions | Reconsider for concurrent writers, portable history and automated reporting respectively | Proposed |
+| Anchor MCP discovery on Official MCP Registry `v0.1` (`CC0 1.0`) and exclude Smithery | Smithery proxy/API keys shut down Oct 31, 2026; keep Glama/PulseMCP out of Phase 6 core | Selected (2026-12-26) |
+| Use optional `GITHUB_TOKEN` env var (never stored in DuckDB) | Works unauthenticated at 60 req/hr and unlocks 5,000 req/hr (Search 30/min) when set | Selected (2026-12-26) |
+| Primary transitive truth from committed lockfiles + GitHub Async SBOM (not `deps.dev` graphs) | `deps.dev` stopped generating new pre-computed transitive graphs Dec 14, 2026 (sunset May 20, 2027); verified live `404` on post-Dec-14 releases | Selected (2026-12-26) |
+| Isolate v2 monitoring data in `.chainpulse/inventory.duckdb` | Preserves v1.0 single-writer catalogs and atomic `.replace()` rebuilds without schema regressions | Selected (2026-12-26) |
+| Skip redundant GHSA PyPI malware importer | Empirical probe showed `100/100` recent GHSA PyPI malware packages already exist in local OSV `MAL-` (alias cross-linking gap only) | Selected (2026-12-26) |
 
 ## Evolution
 
@@ -81,4 +101,4 @@ At each phase transition, review active requirements against evidence, record va
 At each milestone, reassess the core value, review all sections and exclusions, and update the context to reflect what shipped.
 
 ---
-*Last updated 2026-12-25 after Phase 5 verification.*
+*Last updated 2026-12-26 — Milestone v2.0 started (defining requirements).*

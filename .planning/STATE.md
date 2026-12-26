@@ -1,17 +1,17 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.0
-milestone_name: milestone
-status: milestone_complete
-stopped_at: Milestone complete (Phase 5 was final phase)
-last_updated: 2026-12-25T15:49:54.766Z
-last_activity: 2026-12-25 -- Phase 5 verified
+milestone: v2.0
+milestone_name: MCP & AI Agent Supply Chain Monitoring
+status: planning
+stopped_at: Milestone v2.0 started (defining requirements)
+last_updated: 2026-12-26T06:58:00.000Z
+last_activity: 2026-12-26 -- Milestone v2.0 started
 progress:
-  total_phases: 5
-  completed_phases: 5
-  total_plans: 10
-  completed_plans: 10
-  percent: 100
+  total_phases: 7
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -24,17 +24,14 @@ See [PROJECT.md](PROJECT.md) and [REQUIREMENTS.md](REQUIREMENTS.md).
 
 ## Current Position
 
-Current focus: Local MVP complete. Review the dashboard before planning the next milestone.
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-12-26 — Milestone v2.0 started
 
-Phase: 5
+## Previous Milestone
 
-Plan: 2 of 2 complete
-
-Status: Milestone complete
-
-Progress: 5 of 5 phases complete (100%).
-
-Last activity: 2026-12-25
+- **v1.0 MVP** (Phases 1–5, 10 plans, 21/21 requirements) — Complete and verified on 2026-12-25. Phase folders `01`–`05` retained in `.planning/phases/` (no `MILESTONES.md` archive yet). See [Phase 5 verification](phases/05-dashboard-and-project-trends/05-VERIFICATION.md).
 
 ## Decisions
 
@@ -43,20 +40,21 @@ Last activity: 2026-12-25
 - Use sequential, interactive delivery with plan checks and verification.
 - [Phase 3]: User delegated remaining triage decisions and requested Phase 3 execution on 2026-12-25. Rank malicious reports, then KEV, then EPSS bands with CVSS and exact EPSS as tie breakers.
 - [Phase 4]: The user requested recommended defaults and execution. Keep separate OSV catalogs, exact Python pins and per-ecosystem coverage with a 48-hour freshness warning.
+- [v2.0 kickoff, 2026-12-26]: Reuse `docs/research/v2/` (11 verified docs + live API probes) instead of re-running parallel research. Scope Phases 6–12 as Milestone v2.0.
+- [v2.0 kickoff, 2026-12-26]: Support optional `GITHUB_TOKEN` env var (60 req/hr unauth, 5,000 req/hr auth). Keep Glama and PulseMCP out of Phase 6 core (optional future adapters). Exclude Smithery (sunset Oct 31, 2026).
 
 ## Approval gates
 
-1. Requirements and roadmap approved on 2026-12-24.
+1. Requirements and roadmap approved on 2026-12-24 (v1.0).
 2. The user requested execution of both Phase 1 plans on 2026-12-24 after reviewing the plan summary.
 3. The user authorized Phase 2 planning and execution together on 2026-12-24.
 4. The user delegated remaining Phase 3 choices and requested execution on 2026-12-25.
 5. The user authorized Phase 4 planning and execution using recommendations on 2026-12-25.
 6. The user requested Phase 5 planning and execution together with a working local dashboard on 2026-12-25.
+7. Milestone v2.0 summary approved on 2026-12-26 (Phases 6–12, skipping redundant GSD research, optional `GITHUB_TOKEN`, Glama/PulseMCP deferred from Phase 6 core).
 
 ## Session Continuity
 
-Last session: 2026-12-25T15:49:54.766Z
-Stopped at: Phase 5 verified. All 21 MVP requirements complete.
-Resume file: .planning/phases/05-dashboard-and-project-trends/05-VERIFICATION.md
-
-See [Phase 5 verification](phases/05-dashboard-and-project-trends/05-VERIFICATION.md) and the [walkthrough](../README.md#open-the-local-dashboard). Run `.venv\Scripts\python.exe -m chainpulse dashboard --demo`. Review usability and any bugs with the user before planning MCP and agent repository monitoring.
+Last session: 2026-12-26T06:58:00.000Z
+Stopped at: Milestone v2.0 started; awaiting approval of v2.0 REQUIREMENTS.md and ROADMAP.md (Phases 6–12).
+Resume file: docs/research/v2/09-recommended-architecture.md
