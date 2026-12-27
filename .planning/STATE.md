@@ -4,14 +4,14 @@ milestone: v2.0
 milestone_name: MCP & AI Agent Supply Chain Monitoring
 status: ready_to_plan
 stopped_at: Phase 6 complete (2/2) — ready to discuss Phase 7
-last_updated: 2026-12-27T08:23:57.000Z
+last_updated: 2026-12-27T08:48:00.000Z
 last_activity: 2026-12-27
 progress:
-  total_phases: 7
-  completed_phases: 1
-  total_plans: 2
-  completed_plans: 2
-  percent: 14
+  total_phases: 8
+  completed_phases: 2
+  total_plans: 3
+  completed_plans: 3
+  percent: 25
 ---
 
 # Project State
@@ -27,7 +27,7 @@ See [PROJECT.md](PROJECT.md) and [REQUIREMENTS.md](REQUIREMENTS.md).
 Phase: 7 (Manifest Collection & Dependency Mapping)
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-27 — [Completed quick task 261227-ix7](quick/261227-ix7-simplify-chainpulse-and-harden-input-han/261227-ix7-SUMMARY.md). Simplified the CLI, importers and dashboard and hardened input handling. All 79 tests passed.
+Last activity: 2026-12-27 — [Completed Phase 6.5 (dependency-first watchlist)](phases/06.5-dependency-first-watchlist/06.5-VERIFICATION.md). Live run tracked 178 packages and 704 ranked advisories (Malicious=2, KEV=2, High=11). All 85 tests passed. Repo-first Phases 7–12 remain open.
 
 ## Previous Milestone
 
@@ -46,6 +46,7 @@ Last activity: 2026-12-27 — [Completed quick task 261227-ix7](quick/261227-ix7
 
 - [Phase 6 execution] Store validated capped pages without moving the last complete checkpoint. Bound each complete watermark by the traversal start and ignore older replays. A superseded run cannot publish stale data.
 - [Phase 6 execution] The archived Docker registry supplies historical definitions via a single bounded ZIP. The optional GitHub token goes only to the reference directory request.
+- [Phase 6.5 execution, 2026-12-27]: Added dependency-first watchlist alongside repo-first Phases 7–12. Auto-discovers shared runtime deps from 28 npm/PyPI MCP and AI-agent anchors (+ optional local `inventory.duckdb` counts), reuses `triage-v1`, isolates offline demo in `watchlist-demo.duckdb`, and exposes CLI + dashboard **Ecosystem** tab.
 
 ## Approval gates
 

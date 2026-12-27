@@ -109,3 +109,14 @@ class DashboardTest(unittest.TestCase):
         self.assertFalse(Path("package-lock.json").exists())
         self.assertEqual(len(self.client.get("/data?demo=1").json()["report"]["findings"]), 8)
         self.assertEqual(self.client.get("/data?project=x&scan=missing").status_code, 400)
+
+    def test_watchlist_route_demo_and_filters(self):
+        resp = self.client.get("/watchlist", params={"demo": 1})
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertTrue(body["demo"])
+        self.assertEqual(body["meta"]["counts"]["packages"], 6)
+        self.assertEqual(body["meta"]["counts"]["findings"], 5)
+        filtered = self.client.get("/watchlist", params={"demo": 1, "category": "agent", "ecosystem": "PyPI"}).json()
+        self.assertEqual({f["package"] for f in filtered["findings"]}, {"demo-http-client", "demo-agent-kit"})
+        self.assertEqual(self.client.get("/watchlist", params={"demo": 1, "since": "invalid"}).status_code, 400)

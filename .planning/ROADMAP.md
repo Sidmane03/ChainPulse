@@ -22,6 +22,7 @@ See [Phase 5 verification](phases/05-dashboard-and-project-trends/05-VERIFICATIO
 ## Active Milestone: v2.0 MCP & AI Agent Supply Chain Monitoring (Phases 6–12)
 
 - [x] **Phase 6: MCP Server Discovery & Inventory** — Build a deduplicated, offline-reproducible MCP server inventory in `.chainpulse/inventory.duckdb`. (completed 2026-12-26)
+- [x] **Phase 6.5: Dependency-First MCP & AI-Agent Watchlist** — Automatically discover top shared MCP/agent runtime dependencies, correlate against local OSV/KEV/EPSS catalogs, and expose via CLI and dashboard **Ecosystem** tab. (completed 2026-12-27)
 - [ ] **Phase 7: Manifest Collection & Dependency Mapping** — Collect commit-pinned lockfiles, range manifests, and fallback SBOMs without executing code.
 - [ ] **Phase 8: Vulnerability, Malware & Provenance Correlation** — Correlate collected dependencies via v1.0 engine + `deps.dev` `GetVersion` and provenance signals.
 - [ ] **Phase 9: AI Agent Discovery & Ecosystem Integration** — Add core AI agent frameworks, awesome lists, and Hugging Face Spaces under a 5-class taxonomy.

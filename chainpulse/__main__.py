@@ -130,6 +130,77 @@ def inventory_command(args):
     return int(any(r["status"] in ("failed", "interrupted") for r in runs))
 
 
+def watchlist_status(meta):
+    counts = meta["counts"]
+    print("ChainPulse | Dependency watchlist |", "offline example" if meta["mode"] == "demo" else "live sources")
+    print_line(f"packages={counts['packages']} findings={counts['findings']} | policy={meta['policy']}")
+    roles = " ".join(f"{k}={v}" for k, v in sorted(counts["by_role"].items()))
+    cats = " ".join(f"{k}={v}" for k, v in sorted(counts["by_category"].items()))
+    ecos = " ".join(f"{k}={v}" for k, v in sorted(counts["by_ecosystem"].items()))
+    prio = " ".join(f"{k}={counts['by_priority'].get(k, 0)}" for k in meta["priorities"])
+    print_line(f"Roles | {roles}")
+    print_line(f"Categories | {cats} | Ecosystems | {ecos}")
+    print_line(f"Priorities | {prio}")
+    print_line(f"Collected {meta['collected']} | scope={meta['scope']}")
+    for warning in meta.get("warnings", []):
+        print_line(f"Warning | {warning}")
+
+
+def watchlist_command(args):
+    from . import watchlist
+
+    path = watchlist.store_path(args.demo)
+    if args.command == "watchlist-refresh":
+        meta = watchlist.refresh(
+            offline=args.demo,
+            fetch_downloads=not args.no_downloads,
+            include_inventory=not args.skip_inventory,
+        )
+        watchlist_status(meta)
+        return 0
+    if not path.exists():
+        suffix = " --offline" if args.demo else ""
+        print(f"No watchlist. Run watchlist-refresh{suffix} first.", file=sys.stderr)
+        return 1
+    if args.command == "watchlist-status":
+        meta = watchlist.summary(path)
+        if args.json:
+            print(json.dumps(meta, indent=2, sort_keys=True))
+        else:
+            watchlist_status(meta)
+        return 0
+    if args.command == "watchlist-packages":
+        items = watchlist.list_packages(
+            path, category=args.category, ecosystem=args.ecosystem,
+            role=args.role, q=args.q, limit=args.limit,
+        )
+        if args.json:
+            print(json.dumps(items, indent=2, sort_keys=True))
+        else:
+            for item in items:
+                dl = f" | {item['monthly_downloads']:,}/mo" if item["monthly_downloads"] is not None else ""
+                print_line(f"{item['ecosystem']} {item['package']} | {item['role']} | "
+                           f"cats={','.join(item['categories'])} | used_by={item['dependent_count']}{dl} | "
+                           f"advisories={item['advisory_count']}")
+        return 0
+    items = watchlist.list_findings(
+        path, category=args.category, ecosystem=args.ecosystem, priority=args.priority,
+        role=args.role, since=args.since, q=args.q, sort=args.sort, limit=args.limit,
+    )
+    if args.json:
+        print(json.dumps(items, indent=2, sort_keys=True))
+    else:
+        for item in items:
+            pub = (item["published_at"] or "unknown")[:10]
+            print_line(f"[{item['priority']}] {item['ecosystem']} {item['package']} | "
+                       f"{item['group_id']} | used_by={item['dependent_count']} | "
+                       f"cats={','.join(item['categories'])} | published={pub}")
+            print_line(f"  {item['reason']}")
+            if item.get("summary"):
+                print_line(f"  {item['summary']}")
+    return 0
+
+
 def dashboard_command(args):
     from .dashboard import serve
 
@@ -220,10 +291,38 @@ def positive_int(value):
 
 def main(argv=None):
     from .mcp_seeds import SOURCES
+    from .watchlist import VALID_CATEGORIES, VALID_ROLES, VALID_SORTS
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.set_defaults(run=sample_command, live=False, failure="Cannot access sample")
     commands = parser.add_subparsers(dest="command")
+    wrefresh = commands.add_parser("watchlist-refresh", help="Discover top MCP/agent deps and match local advisories")
+    wrefresh.add_argument("--offline", dest="demo", action="store_true", help="Use isolated demo fixture")
+    wrefresh.add_argument("--no-downloads", action="store_true", help="Skip npm monthly download lookups")
+    wrefresh.add_argument("--skip-inventory", action="store_true", help="Do not read local inventory.duckdb")
+    wstatus = commands.add_parser("watchlist-status", help="Show dependency watchlist counts and freshness")
+    wstatus.add_argument("--json", action="store_true")
+    wpkgs = commands.add_parser("watchlist-packages", help="List tracked MCP/agent anchors and shared dependencies")
+    wpkgs.add_argument("--category", choices=("all", *VALID_CATEGORIES), default="all")
+    wpkgs.add_argument("--ecosystem", choices=("all", "npm", "PyPI"), default="all")
+    wpkgs.add_argument("--role", choices=("all", *VALID_ROLES), default="all")
+    wpkgs.add_argument("--q", help="Filter by package name")
+    wpkgs.add_argument("--limit", type=positive_int, default=30)
+    wpkgs.add_argument("--json", action="store_true")
+    wfind = commands.add_parser("watchlist-findings", help="Show ranked advisories affecting tracked packages")
+    wfind.add_argument("--category", choices=("all", *VALID_CATEGORIES), default="all")
+    wfind.add_argument("--ecosystem", choices=("all", "npm", "PyPI"), default="all")
+    wfind.add_argument("--priority", default="all")
+    wfind.add_argument("--role", choices=("all", *VALID_ROLES), default="all")
+    wfind.add_argument("--since", help="Only advisories published on/after YYYY-MM-DD")
+    wfind.add_argument("--q", help="Search package, CVE, advisory ID, or summary")
+    wfind.add_argument("--sort", choices=VALID_SORTS, default="priority")
+    wfind.add_argument("--limit", type=positive_int, default=50)
+    wfind.add_argument("--json", action="store_true")
+    for command in (wrefresh, wstatus, wpkgs, wfind):
+        command.set_defaults(run=watchlist_command, failure="Watchlist unavailable")
+    for command in (wstatus, wpkgs, wfind):
+        command.add_argument("--demo", action="store_true", help="Read the isolated offline watchlist")
     collect = commands.add_parser("inventory-refresh", help="Refresh public MCP server listings")
     collect.add_argument("--offline", dest="demo", action="store_true", help="Use isolated demo data")
     collect.add_argument("--source", choices=SOURCES, nargs="+", action="extend", help="Default is all")

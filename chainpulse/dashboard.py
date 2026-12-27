@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import duckdb
 
-from . import dashboard_demo, history, report, triage
+from . import dashboard_demo, history, report, triage, watchlist
 
 ASSETS = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
           "/style.css": ("style.css", "text/css")}
@@ -105,6 +105,23 @@ class Handler(BaseHTTPRequestHandler):
                 with self.dashboard.lock:
                     data = self.dashboard.data(parse_qs(url.query, keep_blank_values=True, max_num_fields=8))
                 return self.send(data)
+            if url.path == "/watchlist":
+                params = parse_qs(url.query, keep_blank_values=True, max_num_fields=10)
+                first = lambda k, default=None: (params.get(k, [default])[0] or default)
+                demo = "demo" in params or self.dashboard.sample_first
+                with self.dashboard.lock:
+                    result = watchlist.view(
+                        demo=demo,
+                        category=first("category", "all"),
+                        ecosystem=first("ecosystem", "all"),
+                        priority=first("priority", "all"),
+                        role=first("role", "all"),
+                        since=first("since"),
+                        q=first("q"),
+                        sort=first("sort", "priority"),
+                        limit=100,
+                    )
+                return self.send(result)
             self.send({"error": "Unknown route"}, 404)
         except (OSError, duckdb.Error, ValueError, KeyError, TypeError):
             self.send({"error": "Cannot open this report. Check local history and reload."}, 400)

@@ -7,7 +7,8 @@ Local software supply chain threat intelligence for developers. ChainPulse maps 
 ## What's in ChainPulse today
 
 - **Dependency Scanner & Local Dashboard (`v1.0`):** Scans *your* `package-lock.json` v3 and exact `requirements.txt` pins (`name==version`) against local OSV catalogs, enriched with OpenSSF malicious reports, CISA KEV, FIRST EPSS, and CVSS. Includes per-project scan history and trends in a local web UI.
-- **MCP Server Inventory (`v2.0 Phase 6`):** Discovers and deduplicates *public* MCP servers from five registries into a separate DuckDB inventory. Dependency mapping for those servers is planned for Phase 7.
+- **Dependency-First Watchlist (`v2.0 Phase 6.5`):** Automatically discovers the most widely used shared dependencies across core MCP & AI-agent packages (npm & PyPI), matches them against local OSV/KEV/EPSS snapshots, and displays ranked advisories in the CLI and dashboard **Ecosystem** tab.
+- **MCP Server Inventory (`v2.0 Phase 6`):** Discovers and deduplicates *public* MCP servers from five registries into a separate DuckDB inventory. Repo-first dependency mapping for those servers remains open for Phase 7.
 
 ## Quick Start
 
@@ -32,6 +33,10 @@ python -m venv .venv
 .\run.ps1 mcp-demo           # Offline synthetic MCP inventory + status
 .\run.ps1 mcp-status         # Show saved MCP inventory status
 .\run.ps1 mcp-show <name>    # Inspect a project/listing by name or ID
+.\run.ps1 watch              # Refresh MCP/agent dependency watchlist
+.\run.ps1 watch-demo         # Offline synthetic dependency watchlist
+.\run.ps1 watch-findings     # Show ranked advisories for tracked deps
+.\run.ps1 watch-deps         # List most widely used MCP/agent deps
 .\run.ps1 scan <file>        # Scan a package-lock.json or requirements.txt
 ```
 
@@ -83,6 +88,20 @@ python -m chainpulse dashboard
 
 Ties within a band break by highest CVSS vector score (preferring v4.0, then 3.1, 3.0, 2.0), then exact EPSS, then package/version/group ID.
 
+### Refresh the dependency-first MCP & AI-agent watchlist
+
+Discovers shared runtime dependencies across 28 curated MCP & AI-agent anchors via zero-auth npm/PyPI APIs (+ optional local `inventory.duckdb` counts), then correlates them against your local OSV/KEV/EPSS databases:
+
+```bash
+python -m chainpulse watchlist-refresh
+python -m chainpulse watchlist-status
+python -m chainpulse watchlist-packages --limit 20
+python -m chainpulse watchlist-findings --category mcp --sort priority --limit 20
+python -m chainpulse watchlist-findings --since 2026-01-01 --sort recent
+```
+
+To automate daily updates on Windows, schedule `run.ps1 watch` in **Task Scheduler** (or `python -m chainpulse watchlist-refresh` in `cron` on Linux/macOS). Open the **Ecosystem** tab in the dashboard to filter interactively by category, ecosystem, priority, publish date, and search term.
+
 ### Refresh the MCP server inventory
 
 ```bash
@@ -112,6 +131,7 @@ python -m examples.dashboard_demo    # Synthetic multi-scan dashboard trends
 python -m examples.triage_demo       # Priority change from a single EPSS update
 python -m examples.coverage_demo     # Mixed npm/PyPI coverage & prerelease ordering
 python -m examples.inventory_demo    # MCP inventory + simulated HTTP 429 recovery
+python -m examples.watchlist_demo    # Dependency-first watchlist + HTTP 429 recovery
 ```
 
 ## Project Layout

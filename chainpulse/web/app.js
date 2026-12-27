@@ -4,6 +4,7 @@ const paths = {
   Overview: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   "Scan history": "M3 11a9 9 0 1 1 2 7M3 4v7h6M12 7v6l3 2",
   Coverage: "M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 12l3 3 5-6",
+  Ecosystem: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20",
   help: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2l-2 2v1M12 17h.01",
   scan: "M3 8V5q0-2 2-2h3M16 3h3q2 0 2 2v3M3 16v3q0 2 2 2h3M16 21h3q2 0 2-2v-3M2 12h20",
   down: "M6 9l6 6 6-6", next: "M9 6l6 6-6 6", arrow: "M4 12h16m-6-6 6 6-6 6",
@@ -23,10 +24,11 @@ const date = stamp => stamp ? new Date(stamp).toLocaleDateString("en-US",
 const time = stamp => stamp ? date(stamp) + " · " + new Date(stamp).toISOString().slice(11,19) + " UTC" : "Unknown";
 const percent = p => p == null ? "Unknown" : Number((100*p).toPrecision(4)) + "%";
 const kev = listed => listed == null ? "Unknown" : listed ? "Listed" : "Not listed";
-const tabs = ["Overview", "Scan history", "Coverage"];
+const tabs = ["Overview", "Scan history", "Coverage", "Ecosystem"];
 const dialog = $("dialog");
 let data, report, selected, view = tabs[0], request = 0;
 let filters = {};
+let ecoData = null, ecoFilters = {category:"all", ecosystem:"all", priority:"all", sort:"priority", q:"", since:""};
 const findScan = id => data.scans.find(row => row.scan_id === id);
 const color = priority => "p" + data.priorities.indexOf(priority);
 const badge = priority => `<span class="badge ${color(priority)}"><i></i>${esc(priority)}</span>`;
@@ -86,6 +88,19 @@ function render() {
   $("footer").innerHTML = (data.demo ? "Limited demo · All packages, advisories, scores and dates are fictional. " : "") +
     "A version match alone cannot establish installation or compromise." +
     (data.legacy ? ` ${data.legacy} older reports lack coverage details and are excluded. Run a new scan to include this project.` : "");
+  if (view === tabs[3]) {
+    $("#project").innerHTML = `<div class="identity"><div class="line">
+      <h1>MCP &amp; AI Agent Watchlist</h1>
+      ${ecoData?.demo ? '<span class="demo">Demo data</span>' : ""}</div>
+      <div class="meta">${ecoData ? `${icon("box")}${ecoData.meta.counts.packages} tracked packages
+        <span>·</span> ${ecoData.meta.counts.findings} advisories <span>·</span>
+        Updated ${time(ecoData.meta.collected)}` : "Loading watchlist…"}</div></div>
+      <div class="actions"><button class="primary" id="refreshEco">${icon("reset")}Reload</button></div>`;
+    $("#refreshEco").onclick = () => loadWatchlist();
+    $("#page").innerHTML = ecoData ? ecosystemView() : '<div class="card empty">Loading ecosystem watchlist…</div>';
+    if (ecoData) setupEcoFilters();
+    return;
+  }
   if (!selected) {
     $("#page").innerHTML = '<div class="card empty">Start a new scan or select the demo project.</div>';
     return;
@@ -339,16 +354,116 @@ function scanForm() {
   };
 }
 
+function formatDownloads(n) {
+  if (n == null) return "—";
+  if (n >= 1e9) return (n / 1e9).toFixed(1) + "B/mo";
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + "M/mo";
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + "K/mo";
+  return n + "/mo";
+}
+
+async function loadWatchlist() {
+  $("#error").hidden = true;
+  try {
+    const params = new URLSearchParams(ecoFilters);
+    if (data?.demo) params.set("demo", "1");
+    ecoData = await api("/watchlist?" + params);
+    render();
+  } catch (error) {
+    $("#error").hidden = false;
+    $("#error").textContent = error.message;
+  }
+}
+
+function ecosystemView() {
+  const counts = ecoData.meta.counts;
+  const notice = `<div class="notice"><strong>Package-level early warning.</strong> Advisories affect widely used MCP &amp; AI-agent packages, not proof that a specific project installs an affected version.</div>`;
+  const cards = `<div class="ecoStats">
+    <section class="card pad"><strong>${counts.packages}</strong><span>Tracked packages</span></section>
+    <section class="card pad"><strong>${counts.by_role.anchor || 0}</strong><span>Core anchors</span></section>
+    <section class="card pad"><strong>${counts.by_role.shared_dependency || 0}</strong><span>Shared dependencies</span></section>
+    <section class="card pad"><strong>${counts.findings}</strong><span>Advisories matched</span></section>
+  </div>`;
+  const topDeps = ecoData.packages.slice(0, 8).map(p =>
+    `<div class="ecoDep"><div><b>${esc(p.package)}</b> <small>${esc(p.ecosystem)} · ${esc(p.role.replace("_", " "))}</small></div>
+      <div class="ecoMeta"><span>${p.dependent_count} anchors</span><span>${formatDownloads(p.monthly_downloads)}</span>
+      <span>${p.advisory_count} adv</span></div></div>`).join("");
+  const f = ecoFilters;
+  const filterBar = `<div class="filters ecoFilters">
+    <label class="search">${icon("search")}<input id="ecoQ" placeholder="Search package, CVE, advisory…" value="${esc(f.q)}"></label>
+    <label class="picker field">${esc(f.category === "all" ? "All categories" : f.category)}${icon("down")}
+      <select id="ecoCat">${[["all","All categories"],["mcp","MCP"],["agent","AI Agent"],["runtime","Runtime"]].map(([k,l]) => option(k,l,f.category===k)).join("")}</select></label>
+    <label class="picker field">${esc(f.ecosystem === "all" ? "All ecosystems" : f.ecosystem)}${icon("down")}
+      <select id="ecoEco">${[["all","All ecosystems"],["npm","npm"],["PyPI","PyPI"]].map(([k,l]) => option(k,l,f.ecosystem===k)).join("")}</select></label>
+    <label class="picker field">${esc(f.priority === "all" ? "All priorities" : f.priority)}${icon("down")}
+      <select id="ecoPrio">${option("all","All priorities",f.priority==="all") + ecoData.meta.priorities.map(p => option(p,p,f.priority===p)).join("")}</select></label>
+    <label class="picker field">${esc({priority:"Priority",recent:"Newest",popular:"Most shared"}[f.sort])}${icon("down")}
+      <select id="ecoSort">${[["priority","Priority"],["recent","Newest"],["popular","Most shared"]].map(([k,l]) => option(k,l,f.sort===k)).join("")}</select></label>
+    <input class="field" id="ecoSince" type="date" aria-label="Published since" value="${esc(f.since)}">
+  </div>`;
+  const rows = ecoData.findings.map((item, i) => `<button class="row" data-eco="${i}">
+    <span>${badge(item.priority)}</span>
+    <span class="package"><b>${esc(item.package)}</b><small>${esc(item.categories.join(", "))} · used by ${item.dependent_count}</small></span>
+    <span class="eco">${esc(item.ecosystem)}</span>
+    <span class="advisory">${esc(item.group_id)}<small>${esc(item.published_at ? date(item.published_at) : "Unknown date")}</small></span>
+    <span class="status">${esc(item.cves[0] || "No CVE")}</span>
+    <span class="epss">${percent(item.epss)}</span>
+    ${icon("next")}</button>`).join("");
+  return notice + cards +
+    `<section class="card"><div class="heading"><h2>Most widely used packages</h2></div><div class="ecoDeps">${topDeps || '<p class="pad">No packages match.</p>'}</div></section>` +
+    `<section class="card"><div class="heading"><h2>Package advisories (${ecoData.findings.length})</h2></div>${filterBar}
+      <div class="columns"><span>Priority</span><span>Package</span><span>Eco</span><span>Advisory / Published</span><span>CVE</span><span>EPSS</span><span></span></div>
+      ${rows || '<div class="empty">No advisories match these filters.</div>'}</section>`;
+}
+
+function setupEcoFilters() {
+  const bind = (id, key) => {
+    const el = $("#" + id);
+    if (!el) return;
+    el.onchange = () => { ecoFilters[key] = el.value; loadWatchlist(); };
+  };
+  bind("ecoCat", "category");
+  bind("ecoEco", "ecosystem");
+  bind("ecoPrio", "priority");
+  bind("ecoSort", "sort");
+  bind("ecoSince", "since");
+  const q = $("#ecoQ");
+  if (q) q.onkeydown = e => { if (e.key === "Enter") { ecoFilters.q = q.value; loadWatchlist(); } };
+}
+
+function ecoDetail(item) {
+  const link = !ecoData.demo && item.source_url
+    ? `<a href="${esc(item.source_url)}" target="_blank" rel="noopener noreferrer">${esc(item.group_id)} ${icon("link")}</a>`
+    : esc(item.group_id);
+  show(item.package + " · " + item.group_id, `
+    ${badge(item.priority)} ${ecoData.demo ? '<span class="demo">Fictional example</span>' : ""}
+    <h3>Why track this package?</h3>
+    <p>${esc(item.reason)}</p>
+    <p><b>Role:</b> ${esc(item.role.replace("_", " "))} · <b>Categories:</b> ${esc(item.categories.join(", "))}<br>
+    <b>Used by (${item.dependent_count} anchors):</b> ${item.dependents.length ? item.dependents.map(esc).join(", ") : "Anchor package"}<br>
+    ${item.monthly_downloads != null ? `<b>Monthly npm downloads:</b> ${esc(formatDownloads(item.monthly_downloads))}<br>` : ""}
+    <b>Published:</b> ${date(item.published_at)} · <b>Modified:</b> ${date(item.modified_at)} · <b>Observed:</b> ${time(item.observed_at)}</p>
+    <h3>Summary</h3><p>${esc(item.summary || "No summary provided.")}</p>
+    <h3>Advisory</h3><p>${link}<br>CVEs: ${item.cves.length ? item.cves.map(esc).join(", ") : "None"}<br>
+    KEV: ${kev(item.kev)} · EPSS: ${percent(item.epss)} · CVSS: ${item.cvss_score != null ? esc(item.cvss_score) + " (v" + esc(item.cvss_version) + ")" : "Unknown"}</p>
+    ${item.affected_ranges.length ? `<h3>Affected ranges</h3><p>${item.affected_ranges.map(esc).join("<br>")}</p>` : ""}`, true);
+}
+
 $("#guide").innerHTML = icon("help")+"Guide";
 $("#guide").onclick = guide;
 document.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button || !data) return;
   const d = button.dataset;
-  if (d.tab) { view = d.tab; render(); }
+  if (d.tab) {
+    view = d.tab;
+    if (view === tabs[3] && !ecoData) { render(); loadWatchlist(); return; }
+    render();
+  }
   if (d.scan) load({...query(),scan:d.scan});
   if (d.priority) { filters.Priority = data.priorities[d.priority]; render(); }
   if (d.finding) detail(report, report.findings[d.finding]);
+  if (d.eco) ecoDetail(ecoData.findings[d.eco]);
   if (d.change) changeList(d.change);
 });
 load();
