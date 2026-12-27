@@ -4,8 +4,8 @@ milestone: v2.0
 milestone_name: MCP & AI Agent Supply Chain Monitoring
 status: ready_to_plan
 stopped_at: Phase 6 complete (2/2) — ready to discuss Phase 7
-last_updated: 2026-12-26T14:08:00.000Z
-last_activity: 2026-12-26
+last_updated: 2026-12-27T08:23:57.000Z
+last_activity: 2026-12-27
 progress:
   total_phases: 7
   completed_phases: 1
@@ -27,7 +27,7 @@ See [PROJECT.md](PROJECT.md) and [REQUIREMENTS.md](REQUIREMENTS.md).
 Phase: 7 (Manifest Collection & Dependency Mapping)
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-26 — [Phase 6 verified](phases/06-mcp-server-discovery-and-inventory/06-VERIFICATION.md). Both plans and all four discovery requirements passed. The full regression suite passed 70 tests.
+Last activity: 2026-12-27 — [Completed quick task 261227-ix7](quick/261227-ix7-simplify-chainpulse-and-harden-input-han/261227-ix7-SUMMARY.md). Simplified the CLI, importers and dashboard and hardened input handling. All 79 tests passed.
 
 ## Previous Milestone
 
@@ -71,3 +71,4 @@ Resume file: None
 |---|---|---|---|
 | `261226-oog` | 2026-12-26 | Harden `.gitignore` and add `.gitattributes` to exclude local tooling, caches, and secrets (GitHub prep step 1) | Complete |
 | `261226-r7s` | 2026-12-26 | Complete GitHub readiness: layout/docs, `pyproject.toml`/`.env.example`, `LICENSE`/docs/`README.md`, CI workflow, and 70/70 tests | Complete |
+| `261227-ix7` | 2026-12-27 | [Simplify ChainPulse and harden input handling](quick/261227-ix7-simplify-chainpulse-and-harden-input-han/261227-ix7-SUMMARY.md) | Complete |
