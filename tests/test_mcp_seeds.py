@@ -139,7 +139,7 @@ class SeedTests(unittest.TestCase):
         for response in responses:
             seen = []
 
-            def respond(request):
+            def respond(request, response=response, seen=seen):
                 seen.append(request.url.host)
                 return response
 

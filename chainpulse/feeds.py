@@ -4,7 +4,6 @@ import csv
 import gzip
 import json
 import re
-import tempfile
 import zlib
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
@@ -13,7 +12,8 @@ from pathlib import Path
 import duckdb
 import httpx
 
-from .store import now
+from .live import bounded_chunks
+from .store import metadata, now, staging, write_metadata
 
 ROOT = Path(".chainpulse")
 URLS = {
@@ -38,9 +38,7 @@ def _download(feed, path, transport):
                 if response.status_code != 200:
                     raise ValueError(f"Feed returned HTTP {response.status_code}")
                 with path.open("wb") as dest:
-                    for block in response.iter_bytes(65536):
-                        if dest.tell() + len(block) > LIMIT:
-                            raise ValueError("Feed exceeds 32 MiB")
+                    for block in bounded_chunks(response, LIMIT, "Feed exceeds 32 MiB"):
                         dest.write(block)
                 return
     raise ValueError("Too many feed redirects")
@@ -103,21 +101,17 @@ def _build(feed, source, folder, origin):
     with duckdb.connect(str(folder / "new.duckdb")) as db:
         db.execute("CREATE TABLE scores (cve VARCHAR PRIMARY KEY, value DOUBLE NOT NULL)")
         db.execute("COPY scores FROM ? (FORMAT CSV, HEADER FALSE, AUTO_DETECT FALSE)", [str(rows)])
-        count, = db.execute("SELECT count(*) FROM scores").fetchall()[0]
+        count, = db.execute("SELECT count(*) FROM scores").fetchone()
         meta.update(source=origin, collected=now(), count=count)
-        db.execute("CREATE TABLE snapshot (metadata VARCHAR)")
-        db.execute("INSERT INTO snapshot VALUES (?)", [json.dumps(meta)])
+        write_metadata(db, meta)
     return meta
 
 
 def refresh(feed, file=None, *, transport=None):
     """A marker survives failed or interrupted publication, even on a first run."""
     url = URLS[feed]
-    ROOT.mkdir(exist_ok=True)
-    marker = ROOT / f"{feed}.pending"
-    marker.write_text(now(), encoding="ascii")
-    with tempfile.TemporaryDirectory(dir=ROOT) as temp:
-        folder = Path(temp)
+    path = ROOT / f"{feed}.duckdb"
+    with staging(path) as folder:
         try:
             if file is None:
                 file = folder / "download"
@@ -128,8 +122,7 @@ def refresh(feed, file=None, *, transport=None):
             meta = _build(feed, Path(file), folder, origin)
         except (httpx.HTTPError, csv.Error, zlib.error, EOFError, RecursionError) as exc:
             raise ValueError(f"Feed read failed ({type(exc).__name__})") from exc
-        (folder / "new.duckdb").replace(ROOT / f"{feed}.duckdb")
-    marker.unlink()
+        (folder / "new.duckdb").replace(path)
     return meta
 
 
@@ -141,17 +134,14 @@ def lookup(feed, cves, *, demo=False):
     if demo:
         warnings.append("Limited demo excludes live feeds")
         return missing, {}
-    if (ROOT / f"{feed}.pending").exists():
+    if path.with_suffix(".pending").exists():
         warnings.append("Latest refresh failed or is unfinished")
     if not path.exists():
         warnings.append(f"No snapshot. Run {feed}-refresh")
         return missing, {}
     try:
         with duckdb.connect(str(path), read_only=True) as db:
-            row = db.execute("SELECT metadata FROM snapshot").fetchone()
-            if not row:
-                raise ValueError("Missing snapshot metadata")
-            meta = json.loads(row[0])
+            meta = metadata(db)
             for field in ("date", "collected"):
                 if not datetime.fromisoformat(meta[field]).tzinfo:
                     raise ValueError("Invalid timestamp")

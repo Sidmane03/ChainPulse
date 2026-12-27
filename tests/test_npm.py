@@ -38,3 +38,16 @@ class NpmTests(unittest.TestCase):
             evidence, reason = match("1.0.0", case)
             self.assertIsNone(evidence)
             self.assertTrue(reason)
+
+    def test_open_start_limits_and_conflicting_events(self):
+        def check(events):
+            return match("1.0.0", {"ranges": [{"type": "SEMVER", "events": events}]})
+
+        start = {"introduced": "0"}
+        closed = [start, {"limit": "1.0.0"}]
+        self.assertEqual(check(closed), (None, None))
+        for events in ([start], [*closed, {"limit": "*"}], [*closed, {"limit": "1.1.0"}]):
+            self.assertEqual(check(events), ({"events": events}, None))
+        for events in ([], [{"limit": "*"}], [start, {"limit": "bad"}],
+                       [start, {"fixed": "2.0.0"}, {"last_affected": "2.0.0"}]):
+            self.assertIn("invalid", check(events)[1])

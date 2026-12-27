@@ -1,7 +1,9 @@
-"""Single-writer DuckDB store for one sample mode."""
+"""Shared DuckDB snapshot operations and the single-writer sample store."""
 
 import json
+import tempfile
 from collections.abc import Callable
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -32,14 +34,39 @@ def now():
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
+@contextmanager
+def staging(path):
+    """Stage next to the destination. Leave a warning marker on any failed refresh."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    marker = path.with_suffix(".pending")
+    marker.write_text(now(), encoding="ascii")
+    with tempfile.TemporaryDirectory(dir=path.parent) as temp:
+        yield Path(temp)
+    marker.unlink()
+
+
+def write_metadata(db, meta):
+    db.execute("CREATE TABLE snapshot AS SELECT ? AS metadata", [json.dumps(meta)])
+
+
+def metadata(db):
+    row = db.execute("SELECT metadata FROM snapshot").fetchone()
+    if not row:
+        raise ValueError("Missing snapshot metadata")
+    meta = json.loads(row[0])
+    if not isinstance(meta, dict) or not isinstance(meta.get("collected"), str):
+        raise TypeError("Invalid snapshot metadata")
+    return meta
+
+
 def latest(db, *, success=None):
-    condition = ""
-    if success is not None:
-        condition = "WHERE status = 'success'" if success else "WHERE status != 'success'"
-    result = db.execute(f"SELECT * FROM runs {condition} ORDER BY id DESC LIMIT 1")
+    result = db.execute("""
+        SELECT * FROM runs WHERE $1 IS NULL OR (status = 'success') = $1
+        ORDER BY id DESC LIMIT 1
+    """, [success])
     row = result.fetchone()
     if row:
-        return dict(zip([column[0] for column in result.description], row))
+        return dict(zip((column[0] for column in result.description), row, strict=True))
 
 
 def read_record(db, key):

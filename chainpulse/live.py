@@ -1,4 +1,4 @@
-"""Read only fixed public OSV records. Never follow advisory links."""
+"""Bound public downloads and fetch the five live sample advisories."""
 
 import json
 
@@ -10,6 +10,19 @@ from .store import refresh
 MAX_BYTES = 2 * 1024 * 1024
 
 
+class SourceError(ValueError):
+    """A locally generated diagnostic safe to include in refresh history."""
+
+
+def bounded_chunks(response, limit, message):
+    """Count decoded bytes, including when the server omits Content-Length."""
+    for chunk in response.iter_bytes(65536):
+        limit -= len(chunk)
+        if limit < 0:
+            raise SourceError(message)
+        yield chunk
+
+
 def fetch(client: httpx.Client, key: str) -> dict:
     if key not in IDS:
         raise ValueError("ID outside the limited sample")
@@ -17,11 +30,7 @@ def fetch(client: httpx.Client, key: str) -> dict:
         with client.stream("GET", SOURCE + key) as response:
             if response.status_code != 200:
                 raise ValueError(f"OSV returned HTTP {response.status_code}")
-            body = bytearray()
-            for chunk in response.iter_bytes(chunk_size=65536):
-                if len(body) + len(chunk) > MAX_BYTES:
-                    raise ValueError("OSV record exceeds 2 MiB")
-                body.extend(chunk)
+            body = b"".join(bounded_chunks(response, MAX_BYTES, "OSV record exceeds 2 MiB"))
     except httpx.TimeoutException as exc:
         raise ValueError("OSV request timed out") from exc
     except httpx.HTTPError as exc:

@@ -13,6 +13,7 @@ from uuid import NAMESPACE_URL, uuid5
 import duckdb
 import httpx
 
+from .live import SourceError, bounded_chunks
 from .store import now
 
 OFFICIAL = "https://registry.modelcontextprotocol.io/v0.1/servers"
@@ -52,10 +53,9 @@ def store_path(demo=False):
     return Path(".chainpulse") / ("inventory-demo.duckdb" if demo else "inventory.duckdb")
 
 
-def normalize_repo(url, subfolder=None):
-    """Return a canonical URL and case-sensitive subpath, or no usable repository."""
+def _repository_url(url):
     if not isinstance(url, str) or not url:
-        return None, None
+        return None
     url = re.sub(r"^git@(github\.com|gitlab\.com):", r"https://\1/", url.strip(), flags=re.I)
     try:
         parsed = urlsplit(url.removeprefix("git+"))
@@ -63,9 +63,18 @@ def normalize_repo(url, subfolder=None):
         if (host not in ("github.com", "gitlab.com") or parsed.port is not None
                 or parsed.scheme not in ("http", "https", "ssh", "git")
                 or parsed.username not in (None, "git") or parsed.password is not None):
-            return None, None
+            return None
     except ValueError:
+        return None
+    return parsed
+
+
+def normalize_repo(url, subfolder=None):
+    """Return a canonical URL and case-sensitive subpath, or no usable repository."""
+    parsed = _repository_url(url)
+    if not parsed:
         return None, None
+    host = parsed.hostname
     pieces = unquote(parsed.path).strip("/").split("/")
     if host == "github.com":
         repo, tail = pieces[:2], pieces[2:]
@@ -79,10 +88,9 @@ def normalize_repo(url, subfolder=None):
         repo, tail = pieces[:split], pieces[split:]
     else:
         repo, tail = pieces, []
-    if tail:
-        if len(tail) < 2 or tail[0] != "tree" or not tail[1]:
-            return None, None
-        subfolder = subfolder or "/".join(tail[2:])
+    if tail and (len(tail) < 2 or tail[0] != "tree" or not tail[1]):
+        return None, None
+    subfolder = subfolder or "/".join(tail[2:])
     repo[-1] = repo[-1].lower().removesuffix(".git")
     if len(repo) < 2 or any(
         not re.fullmatch(r"[A-Za-z0-9_.-]+", p) or p in (".", "..") for p in repo
@@ -90,7 +98,7 @@ def normalize_repo(url, subfolder=None):
         return None, None
     if subfolder:
         subfolder = subfolder.strip("/").removeprefix("./")
-        if any(p in ("", ".", "..") or "\\" in p for p in subfolder.split("/")):
+        if not subfolder.isprintable() or any(p in ("", ".", "..") or "\\" in p for p in subfolder.split("/")):
             return None, None
     return f"https://{host}/{'/'.join(repo).lower()}", subfolder or None
 
@@ -111,6 +119,18 @@ def _date(value):
     if not stamp.tzinfo:
         raise ValueError("Source timestamp needs a time zone")
     return stamp.astimezone(UTC)
+
+
+def _listing_types(packages, remotes):
+    if not isinstance(packages, list) or not isinstance(remotes, list):
+        raise ValueError("Invalid listing collections")
+    types = set()
+    for package in packages:
+        types.add(_text(package["registryType"]))
+        _text(package["identifier"])
+    for remote in remotes:
+        _text(remote["url"])
+    return types
 
 
 def listing(source, name, url, *, repo=None, subfolder=None, version=None, status="active",
@@ -134,14 +154,7 @@ def listing(source, name, url, *, repo=None, subfolder=None, version=None, statu
     canonical, path = normalize_repo(repo, subfolder)
     packages = [] if packages is None else packages
     remotes = [] if remotes is None else remotes
-    if not isinstance(packages, list) or not isinstance(remotes, list):
-        raise ValueError("Invalid listing collections")
-    types = set()
-    for package in packages:
-        types.add(_text(package["registryType"]))
-        _text(package["identifier"])
-    for remote in remotes:
-        _text(remote["url"])
+    types = _listing_types(packages, remotes)
 
     identity = f"registry:{source}:{name}"
     if canonical:
@@ -150,7 +163,7 @@ def listing(source, name, url, *, repo=None, subfolder=None, version=None, statu
         first = packages[0]
         identity = f"pkg:{first['registryType']}:{first['identifier']}"
     hosted = remotes and not repo and not packages
-    pending = bool(types & {"npm", "pypi"}) or (canonical and not types)
+    pending = not types.isdisjoint({"npm", "pypi"}) or (canonical is not None and not types)
     row = dict(
         listing_id=str(uuid5(NAMESPACE_URL, f"listing:{source}:{name}")),
         project_id=str(uuid5(NAMESPACE_URL, identity)),
@@ -183,10 +196,6 @@ def parse_server(entry):
     )
 
 
-class SourceError(ValueError):
-    """A safe, locally generated message. Never include response bodies or request headers."""
-
-
 def download(client, url, *, params=None, headers=None):
     """Callers supply fixed endpoints. Never follow a link from the returned metadata."""
     with client.stream("GET", url, params=params, headers=headers, follow_redirects=False) as r:
@@ -198,12 +207,16 @@ def download(client, url, *, params=None, headers=None):
             if re.fullmatch(r"[0-9]{1,10}", delay):
                 message += f" | Retry-After {delay}s"
             raise SourceError(message)
-        body = bytearray()
-        for chunk in r.iter_bytes(65536):
-            if len(body) + len(chunk) > MAX_BYTES:
-                raise SourceError("Source response exceeds byte limit")
-            body.extend(chunk)
-    return bytes(body)
+        return b"".join(bounded_chunks(r, MAX_BYTES, "Source response exceeds byte limit"))
+
+
+def _registry_page(page):
+    metadata, servers = page["metadata"], page["servers"]
+    if not isinstance(servers, list) or not isinstance(metadata, dict):
+        raise SourceError("Invalid registry page")
+    if metadata.get("count", len(servers)) != len(servers):
+        raise SourceError("Invalid registry page count")
+    return servers, metadata.get("nextCursor")
 
 
 def _pages(client, since, max_pages, progress):
@@ -215,12 +228,7 @@ def _pages(client, since, max_pages, progress):
     rows = {}
     while True:
         page = json.loads(download(client, OFFICIAL, params=params))
-        metadata = page["metadata"]
-        servers = page["servers"]
-        if not isinstance(servers, list) or not isinstance(metadata, dict):
-            raise SourceError("Invalid registry page")
-        if metadata.get("count", len(servers)) != len(servers):
-            raise SourceError("Invalid registry page count")
+        servers, cursor = _registry_page(page)
         for entry in servers:
             row = parse_server(entry)
             key = row["external_id"]
@@ -228,7 +236,6 @@ def _pages(client, since, max_pages, progress):
                 rows[key] = row
         if progress:
             progress(len(cursors) + 1, len(rows))
-        cursor = metadata.get("nextCursor")
         if cursor is None or cursor == "":
             return list(rows.values()), True
         if _text(cursor) in cursors:
@@ -246,8 +253,8 @@ def refresh_official(*, offline=False, max_pages=None, transport=None, progress=
 
     def fetch(since):
         if offline:
-            page = json.loads(SAMPLE.read_text(encoding="utf-8"))
-            return [parse_server(entry) for entry in page["servers"]], True
+            servers, _ = _registry_page(json.loads(SAMPLE.read_bytes()))
+            return [parse_server(entry) for entry in servers], True
         with httpx.Client(timeout=20, follow_redirects=False, transport=transport) as client:
             return _pages(client, since, max_pages, progress)
 
@@ -307,7 +314,7 @@ def upsert_listings(db, rows, stamp):
 
 def _records(result):
     names = [col[0] for col in result.description]
-    return [dict(zip(names, row)) for row in result.fetchall()]
+    return [dict(zip(names, row, strict=True)) for row in result.fetchall()]
 
 
 def _run(row):

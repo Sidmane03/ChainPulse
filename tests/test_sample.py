@@ -19,7 +19,7 @@ class SampleTests(unittest.TestCase):
         rows = list(load_demo().values())
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "sample.json"
-            for sample in (rows[:-1], rows[:-1] + [rows[0]], rows[:-1] + [None]):
+            for sample in (rows[:-1], [*rows[:-1], rows[0]], [*rows[:-1], None]):
                 path.write_text(json.dumps({"records": sample}), encoding="utf-8")
                 with self.assertRaises(ValueError):
                     load_demo(path)

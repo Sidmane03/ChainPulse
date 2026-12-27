@@ -3,6 +3,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 import duckdb
 import httpx
@@ -73,3 +74,16 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             refresh_catalog(path=self.db, transport=transport)
         self.assertEqual(self.records(), {"A": "A"})
+
+    def test_bad_shape_or_oversize_preserves_snapshot_and_marks_refresh(self):
+        refresh_catalog(archive(self.file, advisory("A")), path=self.db)
+        with self.assertRaises(ValueError):
+            refresh_catalog(archive(self.file, advisory("B", affected={})), path=self.db)
+        transport = httpx.MockTransport(lambda _: httpx.Response(200, content=b"x" * 65537))
+        with patch("chainpulse.catalog.MAX_ARCHIVE", 65536), self.assertRaisesRegex(ValueError, "exceeds"):
+            refresh_catalog(path=self.db, transport=transport)
+        self.assertEqual(self.records(), {"A": "A"})
+        self.assertTrue(self.db.with_suffix(".pending").is_file())
+        refresh_catalog(archive(self.file, advisory("B")), path=self.db)
+        self.assertFalse(self.db.with_suffix(".pending").exists())
+        self.assertEqual(self.records(), {"B": "B"})

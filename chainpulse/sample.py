@@ -17,6 +17,17 @@ DEMO = Path(__file__).with_name("data") / "npm.json"
 TIMESTAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)")
 
 
+def affected_entries(record):
+    """Validate the common OSV shape for both single records and bulk catalogs."""
+    affected = record.get("affected", [])
+    if not isinstance(affected, list):
+        raise TypeError("invalid affected list")
+    for item in affected:
+        if not isinstance(item, dict) or not isinstance(item.get("package", {}), dict):
+            raise TypeError("invalid affected entry")
+        yield item.get("package", {}), item
+
+
 def validate_record(expected: str, record: dict) -> None:
     """Check the fields we consume, retaining the entire source object."""
     if not isinstance(record, dict) or record.get("id") != expected:
@@ -32,14 +43,8 @@ def validate_record(expected: str, record: dict) -> None:
 
     if not isinstance(record.get("summary", ""), str):
         raise TypeError("invalid summary")
-    affected = record.get("affected", [])
-    if not isinstance(affected, list):
-        raise TypeError("invalid affected list")
     npm = False
-    for item in affected:
-        if not isinstance(item, dict) or not isinstance(item.get("package", {}), dict):
-            raise TypeError("invalid affected entry")
-        package = item.get("package", {})
+    for package, _ in affected_entries(record):
         if package.get("ecosystem") == "npm" and package.get("name"):
             npm = True
     if not npm and "withdrawn" not in record:

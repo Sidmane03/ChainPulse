@@ -165,7 +165,8 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(normalize("https://gitlab.com/Group/Sub/Repo.git/-/tree/main/src/Foo"),
                          ("https://gitlab.com/group/sub/repo", "src/Foo"))
         for url in ["https://github.com.invalid/a/b", "https://github.com/a/b/issues/1",
-                    "https://github.com/owner", "https://github.com/owner/r/tree/main/../a"]:
+                    "https://github.com/owner", "https://github.com/owner/r/tree/main/../a",
+                    "https://github.com/owner/r/tree/main/src%00bad"]:
             self.assertEqual(normalize(url), (None, None))
         a, b = self.sample[6:8]
         copy = deepcopy(a)
