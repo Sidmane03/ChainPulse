@@ -1,7 +1,12 @@
 "use strict";
 const $ = selector => document.querySelector(selector);
 const paths = {
-  Overview: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  Findings: "M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1",
+  filter: "M3 7h5M12 7h9M3 17h10M17 17h4M8 7a2 2 0 1 1 4 0 2 2 0 1 1-4 0M13 17a2 2 0 1 1 4 0 2 2 0 1 1-4 0",
+  sort: "M7 20V4m-4 4 4-4 4 4M17 4v16m4-4-4 4-4-4",
+  flask: "M9 3h6m-5 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8",
+  alert: "M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM12 7v5m0 3v.1",
+  copy: "M9 9h12v12H9zM5 15H3V3h12v2",
   "Scan history": "M3 11a9 9 0 1 1 2 7M3 4v7h6M12 7v6l3 2",
   Coverage: "M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 12l3 3 5-6",
   Ecosystem: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20",
@@ -19,12 +24,14 @@ const paths = {
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
 const esc = value => String(value ?? "Unknown").replace(/[&<>"']/g, c =>
   ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[c]);
-const date = stamp => stamp ? new Date(stamp).toLocaleDateString("en-US",
+const validDate = stamp => typeof stamp === "string" && Number.isFinite(Date.parse(stamp));
+const date = stamp => validDate(stamp) ? new Date(stamp).toLocaleDateString("en-US",
   {month:"short", day:"numeric", year:"numeric", timeZone:"UTC"}) : "Unknown";
-const time = stamp => stamp ? date(stamp) + " · " + new Date(stamp).toISOString().slice(11,19) + " UTC" : "Unknown";
+const time = stamp => validDate(stamp) && stamp.includes("T") ?
+  date(stamp) + " · " + new Date(stamp).toISOString().slice(11,19) + " UTC" : date(stamp);
 const percent = p => p == null ? "Unknown" : Number((100*p).toPrecision(4)) + "%";
 const kev = listed => listed == null ? "Unknown" : listed ? "Listed" : "Not listed";
-const tabs = ["Overview", "Scan history", "Coverage", "Ecosystem"];
+const tabs = ["Findings", "Scan history", "Coverage", "Ecosystem"];
 const dialog = $("dialog");
 let data, report, selected, view = tabs[0], request = 0;
 let filters = {};
@@ -49,6 +56,7 @@ async function load(params = {}, nextView = tabs[0]) {
   try {
     const result = await api("/data?" + new URLSearchParams(params));
     if (id !== request) return;
+    if (data?.demo !== result.demo) ecoData = null;
     data = result;
     report = data.report;
     selected = report && findScan(report.scan_id);
@@ -59,36 +67,56 @@ async function load(params = {}, nextView = tabs[0]) {
   } catch (error) {
     if (id !== request) return;
     $("#error").hidden = false;
-    $("#error").textContent = error.message;
-    if (!data) $("#page").textContent = "Reload to try again.";
+    $("#error").innerHTML = `Could not load the scan. ${esc(error.message)}
+      ${report ? "Still showing "+time(report.observed_at)+"." : ""} <button class="text">Retry</button>`;
+    $("#error button").onclick = () => load(params, nextView);
+    if (!data) $("#page").textContent = "";
     else render();
   }
 }
 
+const isEcosystem = () => view === "Ecosystem";
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const shortDate = stamp => new Date(stamp).toLocaleDateString("en-US",
+  {month:"short", day:"numeric", timeZone:"UTC"});
+const countOf = key => Object.values(report.coverage_counts).reduce((sum, row) => sum + row[key], 0);
+
+function projectLabel(id) {
+  if (!uuid.test(id)) return id;
+  let size = 6;
+  while (size < id.length && data.projects.some(other => other !== id && other.endsWith(id.slice(-size)))) size++;
+  const inputs = id === report?.project_id ? Object.values(report.inputs) : [];
+  const name = inputs.length === 1 ? inputs[0].split(/[\\/]/).pop() : "Unnamed project";
+  return `${name} · ${id.slice(-size)}`;
+}
+
+function setupNavigation() {
+  const button = tab => `<button data-tab="${tab}">${icon(tab)}${tab === "Ecosystem" ? "MCP & AI watchlist" : tab}</button>`;
+  $("nav").innerHTML = `<div><h2>My project</h2>${tabs.slice(0,3).map(button).join("")}</div>
+    <div><h2>Ecosystem</h2>${button("Ecosystem")}</div>`;
+  const menu = $("#menu");
+  menu.onclick = () => menu.setAttribute("aria-expanded", String(menu.getAttribute("aria-expanded") !== "true"));
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && menu.getAttribute("aria-expanded") === "true") {
+      menu.setAttribute("aria-expanded", "false");
+      menu.focus();
+    }
+  });
+  const dismiss = event => {
+    if (!event.target.closest("nav, #menu")) menu.setAttribute("aria-expanded", "false");
+  };
+  document.addEventListener("click", dismiss);
+  document.addEventListener("focusin", dismiss);
+}
+
 function render() {
-  $("nav").innerHTML = tabs.map(tab => `<button data-tab="${tab}" aria-current="${view === tab ? "page" : "false"}">
-    ${icon(tab)}${tab}</button>`).join("");
-  const picker = option("", "Atlas Checkout · Demo", data.demo) +
-    data.projects.map(p => option(p, p, !data.demo && p === data.project)).join("");
-  const scans = data.scans.slice().reverse().map((s,i) =>
-    option(s.scan_id, (i ? "" : "Latest · ") + time(s.observed_at) + (s.incomplete ? " · Incomplete" : ""), s === selected));
-  $("#project").innerHTML = `<div class="identity"><div class="line">
-    <h1 class="picker">${esc(data.project)}${icon("down")}<select aria-label="Project" id="projectSelect">${picker}</select></h1>
-    ${data.demo ? '<span class="demo">Demo data</span>' : ""}</div>
-    <div class="meta">${report ? `${icon("box")}${report.dependencies.length} package versions
-      <span>·</span> ${Object.keys(report.inputs).map(esc).join(" + ")} <span>·</span>
-      <button class="${report.incomplete ? "amber" : "green"}" data-tab="Coverage">
-      ${report.incomplete ? "Incomplete coverage" : icon("check")+"Complete coverage"}</button>` : "No compatible reports"}</div></div>
-    <div class="actions">${selected ? `<label class="picker field">${icon("calendar")}${date(report.observed_at)}
-      ${icon("down")}<select aria-label="Selected scan" id="scanSelect">${scans.join("")}</select></label>` : ""}
-      <button class="primary" id="newScan">${icon("scan")}New scan</button></div>`;
-  $("#projectSelect").onchange = e => load(e.target.value ? {project:e.target.value} : {demo:1});
-  if (selected) $("#scanSelect").onchange = e => load({...query(), scan:e.target.value}, view);
-  $("#newScan").onclick = scanForm;
-  $("footer").innerHTML = (data.demo ? "Limited demo · All packages, advisories, scores and dates are fictional. " : "") +
-    "A version match alone cannot establish installation or compromise." +
-    (data.legacy ? ` ${data.legacy} older reports lack coverage details and are excluded. Run a new scan to include this project.` : "");
-  if (view === tabs[3]) {
+  for (const button of document.querySelectorAll("nav button")) {
+    button.setAttribute("aria-current", view === button.dataset.tab ? "page" : "false");
+  }
+  document.title = `ChainPulse · ${view}`;
+  if (isEcosystem()) {
+    $("footer").textContent = ecoData?.demo ? "Fictional watchlist data." : "";
     $("#project").innerHTML = `<div class="identity"><div class="line">
       <h1>MCP &amp; AI Agent Watchlist</h1>
       ${ecoData?.demo ? '<span class="demo">Demo data</span>' : ""}</div>
@@ -101,109 +129,263 @@ function render() {
     if (ecoData) setupEcoFilters();
     return;
   }
+  const picker = option("", "Atlas Checkout · Fictional demo", data.demo) +
+    data.projects.map(p => option(p, projectLabel(p), !data.demo && p === data.project)).join("");
+  const scans = data.scans.slice().reverse().map((s,i) =>
+    option(s.scan_id, (i ? "" : "Latest · ") + time(s.observed_at) + (s.incomplete ? " · Incomplete" : ""), s === selected));
+  const sameDay = selected && data.scans.filter(s => date(s.observed_at) === date(report.observed_at)).length > 1;
+  $("#project").innerHTML = `<div class="identity"><div class="line">
+    <h1 class="picker">${esc(projectLabel(data.project))}${icon("down")}<select aria-label="Project" id="projectSelect">${picker}</select></h1>
+    ${data.demo ? `<span class="demo">${icon("flask")}Demo data</span>` : ""}</div>
+    <div class="meta">${report ? `<span>${icon("box")}${plural(countOf("checked"),"version")} checked</span>
+      <span>${Object.keys(report.inputs).map(esc).join(" &amp; ")}</span>
+      <button class="${report.incomplete ? "amber" : "green"}" data-tab="Coverage">
+      ${report.incomplete ? icon("alert")+"Incomplete coverage" : icon("check")+"Complete coverage"}${icon("next")}</button>` : "No compatible reports"}</div></div>
+    <div class="actions">${selected ? `<label class="picker field" title="${time(report.observed_at)}">${icon("calendar")}${sameDay ? time(report.observed_at) : date(report.observed_at)}
+      ${icon("down")}<select aria-label="Selected scan" id="scanSelect">${scans.join("")}</select></label>` : ""}
+      <button class="primary" id="newScan">${icon("plus")}New scan</button></div>`;
+  $("#projectSelect").onchange = e => load(e.target.value ? {project:e.target.value} : {demo:1});
+  if (selected) $("#scanSelect").onchange = e => load({...query(), scan:e.target.value}, view);
+  $("#newScan").onclick = scanForm;
+  $("footer").innerHTML = `<span>${data.demo ? "Fictional demo. " : ""}A version match alone cannot establish installation or compromise.
+    ${data.legacy ? `${plural(data.legacy,"older report")} excluded due to missing coverage. Run a new scan for this project.` : ""}</span>
+    ${uuid.test(data.project) ? `<details><summary>Project ID</summary><code>${esc(data.project)}</code></details>` : ""}`;
   if (!selected) {
-    $("#page").innerHTML = '<div class="card empty">Start a new scan or select the demo project.</div>';
+    $("#page").innerHTML = `<div class="card empty">Start a new scan or <button class="text" id="demo">open the fictional demo</button>.</div>`;
+    $("#demo").onclick = () => load({demo:1});
     return;
   }
-  const warning = report.incomplete ? `<div class="notice"><strong>Incomplete scan.</strong> Some inputs or evidence could not be checked. This scan does not replace the last complete baseline.
-    <button class="text" data-tab="Coverage">Review coverage ${icon("arrow")}</button></div>` : "";
-  $("#page").innerHTML = warning + (view === tabs[0] ? overview() : view === tabs[1] ? historyView() : coverage());
-  if (view === tabs[0]) setupFilters();
+  $("#page").innerHTML = scanNotice() + (view === "Findings" ? overview() : view === "Scan history" ? historyView() : coverage());
+  if (view === "Findings") setupFilters();
 }
 
-function priorities() {
-  const total = report.findings.length;
-  let start = 0, arcs = "", labels = "";
-  data.priorities.forEach((name,i) => {
-    const n = report.findings.filter(f => f.priority === name).length;
-    const span = 100 * n / (total || 1);
-    const width = span === 100 ? span : span - Math.min(0.85, span/4);
-    if (n) arcs += `<circle class="p${i}" cx="60" cy="60" r="51" pathLength="100"
-      stroke-dasharray="${width} 100" stroke-dashoffset="${-start}"/>`;
-    start += span;
-    labels += `<button class="legend p${i}" data-priority="${i}"><i></i>${name}<b>${n}</b></button>`;
-  });
-  return `<section class="card summary"><h2>Findings by priority</h2>
-    <div class="distribution"><div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true">
-    ${arcs || '<circle cx="60" cy="60" r="51"/>'}</svg><strong>${total}</strong>Findings</div>
-    <div class="legends">${labels}</div></div></section>`;
+function scanNotice() {
+  const warnings = [...Object.values(report.catalogs), ...Object.values(report.feeds)].flatMap(m => m.warnings);
+  const gaps = ["skipped", "uncertain", "unchecked"].filter(k => countOf(k)).map(k => `${countOf(k)} ${k}`);
+  if (warnings.some(text => /stale/i.test(text))) gaps.push("source data was over 48 hours old");
+  else if (warnings.length) gaps.push("some sources were unavailable or limited");
+  if (!report.incomplete && !gaps.length && !selected.scope_changed) return "";
+  return `<div class="notice">
+    ${report.incomplete ? "<strong>Incomplete scan.</strong> Excluded from comparisons. " : ""}
+    ${gaps.length ? `Coverage gaps include ${gaps.join(", ")}.` : ""}
+    ${selected.scope_changed ? "Input ecosystems changed between scans." : ""}
+    ${view !== "Coverage" ? `<button class="text" data-tab="Coverage">Review coverage ${icon("arrow")}</button>` : ""}</div>`;
 }
 
 const states = {new:"New", persistent:"Persistent", gone:"No longer observed"};
-function changes() {
-  const before = findScan(selected.before);
-  let body = `<p>${report.incomplete ? "This scan is excluded from comparisons. Open scan history to see complete scans." :
-    "This is your first complete scan. Scan this project again to see changes."}</p>`;
-  if (before) {
-    body = `<div class="metrics">${Object.entries(states).map(([key,label],i) =>
-      `<button data-change="${key}"><span><em class="${key}">${icon(["plus","equal","minus"][i])}</em>
-        <strong>${selected.changes[key].length}</strong></span>${label}</button>`).join("")}</div>
-        <div class="comparison">vs. ${date(before.observed_at)}
-        <button class="text" data-tab="Scan history">View history ${icon("arrow")}</button></div>`;
-  }
-  return `<section class="card summary"><h2>Changes since last complete scan</h2>${body}</section>`;
+function comparisonDate() {
+  const stamp = findScan(selected.before).observed_at;
+  if (date(stamp) === date(report.observed_at)) return time(stamp);
+  return date(stamp).slice(-4) === date(report.observed_at).slice(-4) ? shortDate(stamp) : date(stamp);
 }
 
+function changes() {
+  let content = report.incomplete ? "No comparison for this scan" : "First complete scan";
+  if (selected.before) {
+    content = `<b>Since ${comparisonDate()}</b><div class="deltas">${Object.entries(states).map(([key,label],i) =>
+      `<button data-change="${key}">${icon(["plus","equal","minus"][i])}${selected.changes[key].length} ${label.toLowerCase()}</button>`).join("")}</div>`;
+  }
+  return `<div class="comparison">${content}<button class="text" data-tab="Scan history">View history ${icon("arrow")}</button></div>`;
+}
+
+// Reports already contain canonical package names. Never collapse ecosystems or versions.
+const versionKey = f => JSON.stringify([f.ecosystem, f.package, f.version]);
+function signal(f) {
+  if (f.malicious.length) return "OpenSSF flagged this version as malicious.";
+  if (f.driver.kev) return "CISA lists this vulnerability as exploited in the wild.";
+  if (f.driver.epss == null) return "No EPSS estimate is available. Check the advisory.";
+  return `EPSS estimates a ${percent(f.driver.epss)} chance of exploitation in the wild within 30 days.`;
+}
+
+function recommendationReason(first, count) {
+  const version = esc(first.version);
+  const change = selected.changes?.new.includes(0) ? ` This match is new since ${comparisonDate()}.` : "";
+  if (first.malicious.length) return `OpenSSF flagged version ${version} as malicious.${change}`;
+  if (first.driver.kev) return `Version ${version} matches a vulnerability CISA lists as exploited in the wild.${change}`;
+  const intro = count > 1 ? `Version ${version} has ${count} findings.` : `Version ${version} matches an advisory.`;
+  const second = report.findings[1];
+  if (first.driver.epss != null && first.priority === second?.priority && first.driver.cvss &&
+      first.driver.cvss.score > (second.driver.cvss?.score ?? -1)) {
+    return `${intro} Its top match has the highest recorded severity among findings rated ${esc(first.priority)}.`;
+  }
+  return `${intro} ${signal(first)}`;
+}
+
+function topMatches() {
+  const key = versionKey(report.findings[0]);
+  return report.findings.filter(f => versionKey(f) === key);
+}
+
+function recommendation() {
+  const first = report.findings[0];
+  if (!first) {
+    return `<section class="recommendation"><div><h2>${countOf("checked") ? "No matches among checked versions" : "No versions fully checked"}</h2>
+      <p>${report.incomplete ? "Review the coverage gaps before drawing conclusions." : "These results reflect the sources available at scan time."}</p>
+      <button class="text" data-tab="Coverage">Review coverage ${icon("arrow")}</button></div></section>`;
+  }
+  return `<section class="recommendation">
+    <div><h2>Review ${esc(first.package)} first</h2>
+    <p>${recommendationReason(first, topMatches().length)}</p>
+    <button class="primary" id="inspect">Inspect evidence ${icon("arrow")}</button></div>
+    ${$("#packages").innerHTML}</section>`;
+}
+
+const options = () => ({
+  Ecosystem:["npm","PyPI"], Priority:data.priorities,
+  KEV:["Listed","Not listed","Unknown"], Malicious:["Yes","No"]
+});
+const sorts = {priority:"Priority", package:"Package", change:"New first"};
 function overview() {
-  return `<div class="summaries">${priorities()}${changes()}</div>
-    ${selected.scope_changed ? '<div class="notice">Input ecosystems changed. Check coverage before interpreting differences.</div>' : ""}
-    <section class="card findings">
-    <div class="heading"><h2>Ranked findings <span class="number" id="count"></span></h2>
-      <button class="text" id="ranking">${icon("help")}How ranking works</button></div>
-    <div class="filters">
-      <label class="field search">${icon("search")}<input type="search" aria-label="Search findings" placeholder="Search packages or IDs" value="${esc(filters.search || "")}"></label>
-      ${Object.entries({"Ecosystem":["npm","PyPI"], "Priority":data.priorities, "KEV":["Listed","Not listed","Unknown"],
-         "Malicious":["Yes","No"]}).map(([key,values]) =>
-           `<label class="picker field"><span>${esc(filters[key] ? key+": "+filters[key] : key)}</span>${icon("down")}
-           <select aria-label="${key}">${option("", "All · "+key, !filters[key])}
-           ${values.map(v => option(v,v,filters[key]===v)).join("")}</select></label>`).join("")}
-      <button id="reset">${icon("reset")}Reset</button>
+  if (!report.findings.length) return recommendation() + changes();
+  const repeats = new Set(report.findings.map(versionKey)).size < report.findings.length;
+  const priorities = new Map();
+  for (const f of report.findings) priorities.set(f.priority, (priorities.get(f.priority) || 0) + 1);
+  return `${recommendation()}${changes()}
+    <section class="card findings" aria-label="Findings">
+    <div class="heading">
+      <h2>Findings <span class="number" role="status" id="count"></span></h2>
+      <div class="toolbar">
+        <label class="field search">${icon("search")}<input type="search" aria-label="Search findings" placeholder="Search packages or IDs" value="${esc(filters.search || "")}"></label>
+        <div class="orderControls">
+          <button class="field" id="filterToggle" aria-expanded="${!!filters.open}" aria-controls="filterPanel">${icon("filter")}<span>Filters</span>${icon("down")}</button>
+          <label class="picker field">${icon("sort")}<span>${sorts[filters.sort] || sorts.priority}</span>${icon("down")}
+            <select aria-label="Sort findings" id="sort">
+              ${Object.entries(sorts).filter(([k]) => k !== "change" || selected.changes)
+                .map(([k,v]) => option(k,v,filters.sort === k)).join("")}</select></label>
+        </div>
+      </div>
     </div>
+    <div id="filterPanel" class="filters" ${filters.open ? "" : "hidden"}>
+      ${Object.entries(options()).map(([key,values]) => `<label>${key}
+        <select aria-label="${key}">${option("", "All", !filters[key])}
+          ${values.map(v => option(v, key === "Priority" ? `${v} (${priorities.get(v) || 0})` : v, filters[key] === v)).join("")}</select>
+        </label>`).join("")}
+      <button id="reset">${icon("reset")}Reset filters</button>
+    </div>
+    ${repeats ? `<div class="grouping"><div role="group" aria-label="Group findings">
+      <button id="versions">By version</button><button id="individual">All findings</button></div>
+      <span id="groupInfo"></span></div>` : ""}
     <div id="rows"></div></section>`;
 }
 
 function setupFilters() {
+  if (!report.findings.length) return;
+  $("footer").insertAdjacentHTML("beforeend", `<button class="text" id="ranking">${icon("help")}How ranking works</button>`);
   $("#ranking").onclick = guide;
+  $("#inspect").onclick = () => detail(report, report.findings[0], topMatches());
   $(".search input").oninput = e => { filters.search = e.target.value; drawRows(); };
-  for (const input of document.querySelectorAll(".filters select")) {
+  $("#filterToggle").onclick = e => {
+    filters.open = !filters.open;
+    $("#filterPanel").hidden = !filters.open;
+    e.currentTarget.setAttribute("aria-expanded", String(filters.open));
+  };
+  for (const input of document.querySelectorAll("#filterPanel select")) {
     input.onchange = () => {
-      const key = input.getAttribute("aria-label");
-      filters[key] = input.value;
-      input.parentElement.querySelector("span").textContent = input.value ? key+": "+input.value : key;
+      filters[input.getAttribute("aria-label")] = input.value;
       drawRows();
     };
   }
+  $("#sort").onchange = e => {
+    filters.sort = e.target.value;
+    $("#sort").parentElement.querySelector("span").textContent = sorts[filters.sort];
+    drawRows();
+  };
   $("#reset").onclick = () => { filters = {}; render(); $(".search input").focus(); };
+  if ($("#versions")) {
+    $("#versions").onclick = () => { filters.all = false; drawRows(); };
+    $("#individual").onclick = () => { filters.all = true; drawRows(); };
+  }
   drawRows();
 }
 
-function drawRows() {
-  const result = [];
-  const newFindings = new Set(selected.changes?.new);
+function evidenceText(f) {
+  const ids = f.malicious.length ? f.malicious : f.driver.sources;
+  const source = f.sources.find(s => ids.includes(s.id) && typeof s.summary === "string" && s.summary.trim());
+  return source ? source.summary.trim() : signal(f);
+}
+
+function packageMark(ecosystem) {
+  const npm = `<path fill="#cb3837" d="M0 7h28v11H14v3H8v-3H0z"/>
+    <path fill="#fff" d="M2 9h6v7H6v-5H5v5H2zm7 0h7v7h-4v3H9zm8 0h9v7h-2v-5h-1v5h-2v-5h-1v5h-3z"/><path fill="#cb3837" d="M12 11h1.5v3H12z"/>`;
+  const python = `<path fill="#3574a4" d="M14 2Q8 2 8 5v3h6v1H5q-4 0-4 5.5T5 20h2v-3q0-4 4-4h6q3 0 3-3V5q0-3-6-3M11 4a1.2 1.2 0 1 1 0 2.4A1.2 1.2 0 0 1 11 4"/>
+    <path transform="rotate(180 14 14)" fill="#f2bc38" d="M14 2Q8 2 8 5v3h6v1H5q-4 0-4 5.5T5 20h2v-3q0-4 4-4h6q3 0 3-3V5q0-3-6-3M11 4a1.2 1.2 0 1 1 0 2.4A1.2 1.2 0 0 1 11 4"/>`;
+  return `<svg class="pkgMark" role="img" aria-label="${esc(ecosystem)}" viewBox="0 0 28 28"><title>${esc(ecosystem)}</title>${ecosystem === "npm" ? npm : python}</svg>`;
+}
+
+// Apply filters to individual records. Map insertion order retains the strongest matching record.
+function matchingGroups() {
   const term = (filters.search || "").trim().toLowerCase();
   const matches = (key,value) => !filters[key] || filters[key] === value;
-  report.findings.forEach((f,i) => {
+  const includes = value => value.toLowerCase().includes(term);
+  const records = [];
+  let idSearch = false;
+  for (const f of report.findings) {
     if (!matches("Priority", f.priority) || !matches("Ecosystem", f.ecosystem) ||
-        !matches("KEV", kev(f.driver.kev)) || !matches("Malicious", f.malicious.length ? "Yes" : "No")) return;
-    if (term) {
-      const ids = f.sources.flatMap(s => [s.id,...s.aliases]);
-      if (![f.package, f.version, f.group, ...ids].join(" ").toLowerCase().includes(term)) return;
+        !matches("KEV", kev(f.driver.kev)) || !matches("Malicious", f.malicious.length ? "Yes" : "No")) continue;
+    if (term && !includes(`${f.package} ${f.version}`)) {
+      if (![f.group, ...f.sources.flatMap(s => [s.id,...s.aliases])].some(includes)) continue;
+      idSearch = true;
     }
-    const state = selected.changes ? (newFindings.has(i) ? "new" : "persistent") : null;
-    result.push(`<button class="row" data-finding="${i}">
-      <span>${badge(f.priority)}</span>
-      <span class="package"><b>${esc(f.package)}</b> <code>${esc(f.version)}</code></span>
-      <span class="eco"><b class="${f.ecosystem === "npm" ? "npm" : "python"}">${f.ecosystem === "npm" ? "npm" : "Py"}</b>${esc(f.ecosystem)}</span>
-      <code class="advisory">${esc(f.group)}</code>
-      <span class="epss">${percent(f.driver.epss)}</span>
-      <span class="status ${state || ""}">${states[state] || (report.incomplete ? "Excluded" : "Baseline")}</span>
-      ${icon("next")}</button>`);
-  });
-  $("#count").textContent = result.length === report.findings.length ? result.length : result.length + " of " + report.findings.length;
-  $("#rows").innerHTML = result.length ? `<div class="columns">
-    <span>Priority</span><span>Package / Version</span><span>Ecosystem</span><span>Advisory</span><span>EPSS</span><span>Change</span></div>${result.join("")}` :
-    `<div class="empty">${report.findings.length ? "No matching findings. Reset the filters to see all findings." :
-      report.incomplete ? "No confirmed matches. Coverage is incomplete." : "No matching advisories for the versions checked in this scan."}</div>`;
+    records.push(f);
+  }
+  const map = new Map();
+  for (const f of records) {
+    const key = filters.all || idSearch ? f : versionKey(f);
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(f);
+  }
+  return {groups:[...map.values()], count:records.length, idSearch};
+}
+
+function drawRows() {
+  const {groups, count, idSearch} = matchingGroups();
+  const fresh = new Set(selected.changes?.new.map(i => report.findings[i]));
+  const hasNew = group => group.some(f => fresh.has(f));
+  if (filters.sort === "package") groups.sort(([a],[b]) => a.package.localeCompare(b.package));
+  if (filters.sort === "change") groups.sort((a,b) => Number(hasNew(b)) - Number(hasNew(a)));
+  const active = Object.keys(options()).filter(k => filters[k]).length;
+  $("#filterToggle span").textContent = active ? `Filters (${active})` : "Filters";
+  $("#filterToggle").classList.toggle("active", !!active);
+  $("#count").textContent = count === report.findings.length ? count : `${count} of ${report.findings.length}`;
+  const all = filters.all || idSearch;
+  if ($("#versions")) {
+    $("#versions").setAttribute("aria-pressed", String(!all));
+    $("#individual").setAttribute("aria-pressed", String(!!all));
+    $("#versions").disabled = idSearch;
+    $("#groupInfo").textContent = idSearch ? "Showing individual ID matches" :
+      all ? "One row per finding" : `Grouped into ${plural(groups.length,"version")}`;
+  }
+  if (!groups.length) {
+    $("#rows").innerHTML = `<div class="empty">No findings match your search or filters.
+      <button class="text">Reset filters</button></div>`;
+    $("#rows button").onclick = $("#reset").onclick;
+    return;
+  }
+  const grouped = groups.some(g => g.length > 1);
+  $("#rows").className = `${selected.changes ? "compared" : ""} ${grouped ? "grouped" : ""}`;
+  $("#rows").innerHTML = `<div class="columns" aria-hidden="true">
+    <span>Dependency</span><span>${grouped ? "Top priority" : "Priority"}</span>
+    <span>${grouped ? "Top evidence" : "Evidence"}</span>${grouped ? "<span>Matches</span>" : ""}
+    ${selected.changes ? "<span>Change</span>" : ""}</div>` +
+    groups.map((group,i) => {
+      const f = group[0];
+      const status = !hasNew(group) ? "Persistent" : group.every(item => fresh.has(item)) ? "New" : "Mixed";
+      const ids = idSearch ? [...new Set([f.group, ...f.sources.flatMap(s => [s.id,...s.aliases])])]
+        .filter(id => id.toLowerCase().includes(filters.search.trim().toLowerCase())) : [];
+      return `<button class="row" data-finding="${i}" aria-haspopup="dialog">
+        <span class="package">${packageMark(f.ecosystem)}<span><b>${esc(f.package)}</b> <code>${esc(f.version)}</code></span></span>
+        ${badge(f.priority)}
+        <span class="evidence">${ids.length ? `<code>${ids.map(esc).join(", ")}</code> ` : ""}${esc(evidenceText(f))}</span>
+        ${grouped ? `<span class="matches">${plural(group.length,"finding")}</span>` : ""}
+        ${selected.changes ? `<span class="status ${status === "New" ? "new" : ""}">${status}</span>` : ""}
+        ${icon("next")}</button>`;
+    }).join("");
+  $("#rows").onclick = event => {
+    const button = event.target.closest("[data-finding]");
+    if (!button) return;
+    const group = groups[button.dataset.finding];
+    detail(report, group[0], group);
+  };
 }
 
 function historyView() {
@@ -250,17 +432,22 @@ function show(title, body, drawer = false) {
     <button id="close" aria-label="Close">${icon("close")}</button></div>${body}`;
   $("#close").onclick = () => dialog.close();
   if (!dialog.open) dialog.showModal();
+  else $("#close").focus({preventScroll:true});
   dialog.scrollTop = 0;
 }
 
 function guide() {
   show("How to read ChainPulse", `
-    <p>ChainPulse matches versions in your dependency files to public advisories saved on this computer. Each row is one version and one advisory group. Open a row to see why it matched.</p>
-    ${data?.demo ? `<div class="tip"><b>Try the fictional example</b><p>Open atlas-sync to see why it comes first. Then choose “No longer observed” to see legacy-cart 1.0.0. Coverage shows that the new file records 2.0.0, the reported fix.</p></div>` : ""}
+    <p>ChainPulse matches versions in your dependency files to public advisories saved on this computer. Versions with several findings are grouped by default. Open a row to inspect each match or use All findings. Searching an advisory ID reveals individual matches.</p>
+    ${data?.demo && !isEcosystem() ? `<div class="tip"><b>Try the fictional example</b><p>Open atlas-sync to see why it comes first. Then choose “No longer observed” to see legacy-cart 1.0.0. Coverage shows that the new file records 2.0.0, the reported fix.</p></div>` : ""}
     <h3>How ranking works</h3><p>Malicious package reports come first. Next are vulnerabilities that CISA lists as known exploited (KEV).</p>
-    <p>FIRST EPSS estimates the chance a vulnerability will be exploited in the wild over 30 days. High starts at 10%, Medium at 1%, and Low is below 1%. Missing estimates go to Review. CVSS measures severity and breaks ties within a band.</p>
+    <p>FIRST EPSS estimates the chance a vulnerability will be exploited in the wild over 30 days. High starts at 10%, Medium at 1%, and Low is below 1%. Missing estimates go to Review, ahead of Low. CVSS measures severity and breaks ties within a band, followed by the exact EPSS estimate. These signals describe the vulnerability. They cannot establish whether a project was compromised.</p>
     <p>A match tells you what to investigate. Check the dependency path and advisory before deciding how to respond.</p>
     <h3>Use your own files</h3><p>Choose New scan and reuse the same project name each time. Check Coverage for skipped inputs and the last successful source refreshes. The Project menu switches between your scans and the demo.</p>`);
+}
+
+function copyId(value) {
+  return `<button class="copy" aria-label="Copy ${esc(value)}" data-copy="${esc(value)}">${icon("copy")}</button>`;
 }
 
 function sourceDetail(s) {
@@ -272,32 +459,76 @@ function sourceDetail(s) {
   }).join("<br>");
   const link = data.demo ? esc(s.id) :
     `<a href="https://osv.dev/vulnerability/${encodeURIComponent(s.id)}" target="_blank" rel="noopener noreferrer">${esc(s.id)} ${icon("link")}</a>`;
-  return `<article><b>${link}</b><p>${esc(s.summary || "No summary provided")}</p>
-    <p><b>Version evidence</b><br>${evidence}</p>
+  return `<section class="sourceDetail"><div class="idLine"><code>${link}</code>${copyId(s.id)}</div>
+    <p>${esc(s.summary || "No summary provided")}</p>
     ${s.malicious_report ? `<p>${esc(s.malicious_report.provider)} ${s.malicious_report.origins.map(esc).join(", ")}</p>` : ""}
-    ${s.aliases.length ? "<p>Aliases · "+s.aliases.map(esc).join(", ")+"</p>" : ""}
-    ${s.cvss.map(c => `<small>CVSS ${esc(c.version)} · ${esc(c.score)} · ${esc(c.vector)}</small>`).join("")}
-    <small>Published ${date(s.published)} · Modified ${date(s.modified)}</small></article>`;
+    <dl><dt>Source published</dt><dd>${time(s.published)}</dd>
+    <dt>Source modified</dt><dd>${time(s.modified)}</dd>
+    <dt>Version evidence</dt><dd>${evidence}</dd></dl>
+    ${s.aliases.length ? `<p>Aliases ${s.aliases.map(id => `<code>${esc(id)}</code>${copyId(id)}`).join(" ")}</p>` : ""}
+    ${s.cvss.map(c => `<small>CVSS ${esc(c.version)} · ${esc(c.score)} · ${esc(c.vector)}</small>`).join("")}</section>`;
 }
 
-function detail(row, item) {
-  const dep = row.dependencies.find(d => d.package === item.package && d.version === item.version && d.ecosystem === item.ecosystem);
+function signals(item) {
+  return item.evidence.map(e => `
+    <div class="idLine">${e.cve ? `<code>${esc(e.cve)}</code>${copyId(e.cve)}` : "No CVE reported"}
+      ${e.cve === item.driver.cve && !item.malicious.length && item.evidence.length > 1 ? " · Determines priority" : ""}</div>
+    <dl><dt>CISA KEV</dt><dd>${kev(e.kev)}${e.kev_date ? " · "+date(e.kev_date) : ""}</dd>
+      <dt>FIRST EPSS</dt><dd>${percent(e.epss)}${e.score_date ? " · "+date(e.score_date) : ""}</dd>
+      <dt>CVSS</dt><dd>${e.cvss ? esc(e.cvss.score)+" (v"+esc(e.cvss.version)+", "+esc(e.cvss.source)+")" : "Unknown"}</dd>
+    </dl>`).join("");
+}
+
+function detail(row, item, group = [item]) {
+  const dep = row.dependencies.find(d => versionKey(d) === versionKey(item));
   const fixes = new Set(item.sources.flatMap(s => s.matches.flatMap(m => (m.events || []).map(e => e.fixed).filter(Boolean))));
-  show(item.package + "@" + item.version, `
-    ${badge(item.priority)} ${data.demo ? '<span class="demo">Fictional example</span>' : ""}
-    <h3>Why investigate this version?</h3><p>${esc(item.reason)}</p>
-    <div class="tip"><b>Reported fixed versions</b><p>${fixes.size ? [...fixes].map(esc).join(", ") + " · Check each affected interval below." : "None in the matching evidence."}</p></div>
-    <h3>Recorded in ${esc(item.ecosystem)}</h3>
-    <p>${esc(row.inputs[item.ecosystem])}<br>${dep.paths.map(esc).join("<br>")}</p>
-    <small>Observed ${time(row.observed_at)}</small>
-    <h3>Priority signals</h3>
-    ${item.evidence.map(e => `<article><b>${esc(e.cve || "No CVE")}</b>
-      ${e.cve === item.driver.cve && !item.malicious.length ? " · Drives rank" : ""}
-      <p>CISA KEV · ${kev(e.kev)} ${e.kev_date ? date(e.kev_date) : ""}<br>
-      FIRST EPSS · ${percent(e.epss)} ${e.score_date ? date(e.score_date) : ""}<br>
-      CVSS · ${e.cvss ? esc(e.cvss.score)+" (v"+esc(e.cvss.version)+", "+esc(e.cvss.source)+")" : "Unknown"}</p></article>`).join("")}
-    <h3>Advisory evidence (${item.sources.length})</h3>
-    ${item.sources.map(sourceDetail).join("")}`, true);
+  const compared = row === report && selected.changes;
+  const change = compared && (compared.new.includes(row.findings.indexOf(item)) ? "New" : "Persistent");
+  const step = item.malicious.length ?
+    "Trace how this version entered the dependency file. Check build and install logs to see whether it ran." :
+    `Trace the recorded path and compare this version with the advisory’s affected range.${fixes.size ? " Check the reported fix against the matching range before updating." : " Check the source for remediation guidance."}`;
+  const index = group.indexOf(item);
+  show("Finding details", `
+    <div class="detailTitle"><h2>${esc(item.package)} <code>${esc(item.version)}</code></h2>${badge(item.priority)}</div>
+    <div class="meta"><span>${esc(item.ecosystem)}</span><span>${esc(projectLabel(row.project_id))}</span>
+      ${change ? `<span>${change} since ${comparisonDate()}</span>` : ""}
+      ${data.demo ? '<span class="demo">Fictional demo</span>' : ""}</div>
+    ${group.length > 1 ? `<label class="switchMatch">Finding ${index+1} of ${group.length}
+      <select id="match">${group.map((f,i) => option(i, `${i+1}. ${f.priority} · ${evidenceText(f)} · ${f.group}`, i === index)).join("")}</select></label>` : ""}
+    <h3>Why this priority</h3>
+    <p>${esc(item.reason)}${item.malicious.length ? ". Malicious reports rank first." :
+      item.driver.kev ? " Known exploitation takes priority over estimates." : ""}</p>
+    <div class="tip"><b>${icon("search")}What to check</b><p>${step}</p></div>
+    <h3>Dependency evidence</h3>
+    <dl><dt>Observed in scan</dt><dd>${time(row.observed_at)}</dd>
+      <dt>Input</dt><dd>${esc(row.inputs[item.ecosystem])}</dd>
+      <dt>Recorded paths</dt><dd>${dep ? dep.paths.map(path => `<code>${esc(path)}</code>`).join("<br>") : "Unknown"}</dd>
+      <dt>Reported fixes</dt><dd>${fixes.size ? [...fixes].map(esc).join(", ") : "None in the matching evidence"}</dd>
+    </dl>
+    <h3>Advisory evidence</h3>
+    ${item.sources.some(s => s.id === item.group || s.aliases.includes(item.group)) ? "" :
+      `<div class="idLine">Group <code>${esc(item.group)}</code>${copyId(item.group)}</div>`}
+    ${item.sources.map(sourceDetail).join("")}
+    <h3>Priority signals</h3>${signals(item)}
+    <small>EPSS estimates exploitation in the wild within 30 days. A version match alone cannot establish installation, execution or compromise.</small>
+    <span class="srOnly" id="copyStatus" role="status"></span>`, true);
+  if ($("#match")) {
+    $("#match").onchange = e => {
+      detail(row, group[e.target.value], group);
+      $("#match").focus({preventScroll:true});
+    };
+  }
+  for (const button of dialog.querySelectorAll("[data-copy]")) {
+    button.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(button.dataset.copy);
+        button.innerHTML = icon("check");
+        $("#copyStatus").textContent = "Copied " + button.dataset.copy;
+      } catch {
+        button.textContent = "Select the ID to copy";
+      }
+    };
+  }
 }
 
 async function changeList(key) {
@@ -307,7 +538,7 @@ async function changeList(key) {
   if (key === "gone") {
     try {
       row = (await api("/data?"+new URLSearchParams({...query(),scan:selected.before}))).report;
-      if (current !== selected) return;
+      if (current !== selected || isEcosystem() || dialog.open) return;
     } catch (error) { show("Report unavailable", `<p>${esc(error.message)}</p>`); return; }
   }
   show(states[key], `<p>Compared with ${time(findScan(selected.before).observed_at)}.</p>
@@ -349,7 +580,7 @@ function scanForm() {
       const saved = await api("/scan", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
       dialog.close();
       await load(saved);
-    } catch (error) { message.textContent = error.message; }
+    } catch (error) { message.textContent = `${error.message} ${report ? "Still showing the scan from "+time(report.observed_at)+"." : ""}`; }
     finally { button.disabled = false; button.textContent = "Run scan"; }
   };
 }
@@ -363,13 +594,17 @@ function formatDownloads(n) {
 }
 
 async function loadWatchlist() {
+  const id = ++request;
   $("#error").hidden = true;
   try {
     const params = new URLSearchParams(ecoFilters);
     if (data?.demo) params.set("demo", "1");
-    ecoData = await api("/watchlist?" + params);
+    const result = await api("/watchlist?" + params);
+    if (id !== request) return;
+    ecoData = result;
     render();
   } catch (error) {
+    if (id !== request) return;
     $("#error").hidden = false;
     $("#error").textContent = error.message;
   }
@@ -449,20 +684,24 @@ function ecoDetail(item) {
     ${item.affected_ranges.length ? `<h3>Affected ranges</h3><p>${item.affected_ranges.map(esc).join("<br>")}</p>` : ""}`, true);
 }
 
-$("#guide").innerHTML = icon("help")+"Guide";
+setupNavigation();
+$("#guide").innerHTML = icon("help")+"<span>Guide</span>";
 $("#guide").onclick = guide;
 document.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button || !data) return;
   const d = button.dataset;
   if (d.tab) {
+    ++request;
+    $("#error").hidden = true;
+    $("#menu").setAttribute("aria-expanded", "false");
     view = d.tab;
-    if (view === tabs[3] && !ecoData) { render(); loadWatchlist(); return; }
     render();
+    $("#page").focus({preventScroll:true});
+    window.scrollTo(0, 0);
+    if (isEcosystem() && !ecoData) loadWatchlist();
   }
   if (d.scan) load({...query(),scan:d.scan});
-  if (d.priority) { filters.Priority = data.priorities[d.priority]; render(); }
-  if (d.finding) detail(report, report.findings[d.finding]);
   if (d.eco) ecoDetail(ecoData.findings[d.eco]);
   if (d.change) changeList(d.change);
 });
