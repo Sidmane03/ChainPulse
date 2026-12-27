@@ -22,8 +22,12 @@ def _dependency(path, item):
         url = item["resolved"]
         if not isinstance(url, str):
             raise ValueError("invalid source")
-        source = urlsplit(url)
-        if source.scheme != "https" or source.hostname not in REGISTRIES:
+        try:
+            source = urlsplit(url)
+            port = source.port
+        except ValueError:
+            raise ValueError("invalid registry URL") from None
+        if source.scheme != "https" or source.hostname not in REGISTRIES or port not in (None, 443):
             raise ValueError("unrecognized registry, local or git source")
     version = item.get("version")
     if not isinstance(version, str) or not Version.is_valid(version):

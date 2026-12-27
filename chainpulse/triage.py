@@ -93,15 +93,15 @@ def _reason(item, winner):
             " in 30 days. Severity ranks findings within this likelihood band.")
 
 
-def enrich(report, *, demo=False):
+def enrich(report, *, demo=False, lookup=feeds.lookup):
     findings = report["findings"]
     cves = set()
     for item in findings:
         for src in item["sources"]:
             src["cves"] = sorted(key for key in {src["id"], *src["aliases"]} if feeds.CVE.fullmatch(key))
             cves.update(src["cves"])
-    kev_meta, kev = feeds.lookup("kev", cves, demo=demo)
-    epss_meta, epss = feeds.lookup("epss", cves, demo=demo)
+    kev_meta, kev = lookup("kev", cves, demo=demo)
+    epss_meta, epss = lookup("epss", cves, demo=demo)
     snapshots = {"kev": kev_meta, "epss": epss_meta}
     report.update(policy=POLICY, feeds=snapshots)
     if cves and (kev_meta["warnings"] or epss_meta["warnings"]):

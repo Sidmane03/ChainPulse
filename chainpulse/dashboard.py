@@ -1,8 +1,9 @@
 """Local-only dashboard. Only the scan route writes to project history."""
 
 import json
-import tempfile
+import logging
 import threading
+from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import cast
@@ -10,7 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import duckdb
 
-from . import history, report, triage
+from . import dashboard_demo, history, report, triage
 
 ASSETS = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
           "/style.css": ("style.css", "text/css")}
@@ -23,17 +24,14 @@ def scan_files(payload):
     project = payload.get("project")
     if not isinstance(project, str) or not project.strip() or len(project) > 128:
         raise ValueError("Enter a project name of up to 128 characters")
-    with tempfile.TemporaryDirectory() as folder:
-        paths = {}
-        for name in ("package-lock.json", "requirements.txt"):
-            if name in payload:
-                text = payload[name]
-                if not isinstance(text, str):
-                    raise ValueError("Expected UTF-8 file contents")
-                paths[name] = Path(folder) / name
-                paths[name].write_bytes(text.encode("utf-8"))
-        return report.scan(paths.get("package-lock.json"), requirements=paths.get("requirements.txt"),
-                           project=project.strip(), input_names=True)
+    inputs = {key: payload[name] for key, name in report.FILENAMES.items() if name in payload}
+    if not inputs:
+        raise ValueError("Choose a package-lock.json or requirements.txt file")
+    if not all(isinstance(value, str) for value in inputs.values()):
+        raise ValueError("Expected UTF-8 file contents")
+    for value in (project, *inputs.values()):
+        value.encode("utf-8")  # Reject lone surrogates introduced by JSON escapes.
+    return report.scan_inputs(inputs, project.strip())
 
 
 class Dashboard(ThreadingHTTPServer):
@@ -46,7 +44,7 @@ class Dashboard(ThreadingHTTPServer):
 
     def data(self, params):
         projects = history.projects()
-        project = params.get("project", [None])[0]
+        project = params.get("project", [None])[0] or None
         sample = project is None and ("demo" in params or self.sample_first or not projects)
         if sample:
             rows = self.demo
@@ -65,8 +63,8 @@ class Handler(BaseHTTPRequestHandler):
     def dashboard(self):
         return cast(Dashboard, self.server)
 
-    def log_request(self, code="-", size="-"):
-        # Query strings may include private project names.
+    def log_message(self, format, *args):
+        # Even parser errors can contain the full request line and private project name.
         pass
 
     def send(self, value, status=200, mime="application/json"):
@@ -86,12 +84,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def allowed(self):
         host = self.dashboard.host
-        if self.headers.get("Host") != host:
+        if self.headers.get_all("Host") != [host]:
             return False
         if self.command == "GET" and self.path == "/":
             return True  # Allow following a link to the public shell. Data remains same-origin.
-        return (self.headers.get("Origin", "http://" + host) == "http://" + host and
-                self.headers.get("Sec-Fetch-Site", "none") in ("none", "same-origin"))
+        origins = self.headers.get_all("Origin")
+        if self.headers.get("Sec-Fetch-Site", "none") not in ("none", "same-origin"):
+            return False
+        return origins == ["http://" + host] or (self.command == "GET" and origins is None)
 
     def do_GET(self):
         if not self.allowed():
@@ -103,40 +103,43 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send((Path(__file__).parent / "web" / name).read_bytes(), mime=mime)
             if url.path == "/data":
                 with self.dashboard.lock:
-                    data = self.dashboard.data(parse_qs(url.query, keep_blank_values=True))
+                    data = self.dashboard.data(parse_qs(url.query, keep_blank_values=True, max_num_fields=8))
                 return self.send(data)
             self.send({"error": "Unknown route"}, 404)
         except (OSError, duckdb.Error, ValueError, KeyError, TypeError):
             self.send({"error": "Cannot open this report. Check local history and reload."}, 400)
 
     def do_POST(self):
+        lengths = self.headers.get_all("Content-Length", [])
+        if "Transfer-Encoding" in self.headers or len(lengths) != 1 or not lengths[0].isdigit():
+            return self.send({"error": "Expected a single Content-Length"}, 400)
         try:
-            length = int(self.headers.get("Content-Length", "0"))
+            length = int(lengths[0])
             if not 0 < length <= LIMIT:
                 return self.send({"error": "Request must fit within 16 MiB. Try the CLI."}, 413)
-            # Unread request bytes can reset a Windows socket before the client sees a rejection.
+            # On Windows unread bytes can reset the socket before the rejection arrives.
             body = self.rfile.read(length)
-            if (not self.allowed() or self.headers.get("Origin") != "http://" + self.dashboard.host
-                    or self.headers.get_content_type() != "application/json"):
+            if len(body) != length:
+                return self.send({"error": "Incomplete request body"}, 400)
+            if not self.allowed() or self.headers.get_content_type() != "application/json":
                 return self.send({"error": "Use the local scan form"}, 403)
             if self.path != "/scan":
                 return self.send({"error": "Unknown route"}, 404)
-            payload = json.loads(body)
+            payload = json.loads(body.decode("utf-8"), object_pairs_hook=report.unique_keys)
             with self.dashboard.lock:
                 result = scan_files(payload)
             self.send({"project": result["project_id"], "scan": result["scan_id"]})
+        except UnicodeError:
+            self.send({"error": "Expected UTF-8 file contents"}, 400)
         except (ValueError, TypeError, RecursionError) as exc:
             self.send({"error": str(exc)[:300]}, 400)
-        except (OSError, duckdb.Error):
+        except (OSError, duckdb.Error) as exc:
+            logging.getLogger(__name__).warning("Dashboard scan failed (%s)", type(exc).__name__)
             self.send({"error": "Cannot save this scan. Check the local database and retry."}, 503)
 
 
 def serve(port, sample_first):
-    from examples.dashboard_demo import build
-
-    with Dashboard(port, build(), sample_first) as server:
+    with Dashboard(port, dashboard_demo.build(), sample_first) as server:
         print(f"ChainPulse running at http://{server.host}/  |  Ctrl+C to stop", flush=True)
-        try:
+        with suppress(KeyboardInterrupt):
             server.serve_forever()
-        except KeyboardInterrupt:
-            pass

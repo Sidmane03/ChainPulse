@@ -31,6 +31,15 @@ class NpmTests(unittest.TestCase):
         for version in ("1.0.0", "1.0.0+build", "1.4.0", "2.0.1", "4.0.0"):
             self.assertEqual(match(version, data), (None, None))
 
+    def test_invalid_registry_urls_do_not_echo_private_values(self):
+        for url in ("https://[private]/pkg", "https://registry.npmjs.org:private/pkg",
+                    "https://registry.npmjs.org:8080/pkg"):
+            rows, skipped = dependencies({"lockfileVersion": 3, "packages": {
+                "": {}, "node_modules/x": {"version": "1.0.0", "resolved": url}}})
+            self.assertFalse(rows)
+            self.assertEqual(len(skipped), 1)
+            self.assertNotIn("private", str(skipped))
+
     def test_lists_and_unknown(self):
         self.assertEqual(match("1.0.0", {"versions": ["1.0.0"]}), ({"listed": "1.0.0"}, None))
         for case in ({}, {"ranges": [{"type": "GIT"}]},

@@ -27,6 +27,9 @@ python -m unittest discover -s tests -v
 ```
 
 Include focused tests and, when behavior changes, a reproducible offline example.
+Run `python -m examples.dashboard_demo` to check the three fictional scans without writing a database.
+Keep runtime modules in `chainpulse/` so installed commands work outside the checkout.
+Edit dependency pins in `requirements.txt`. The wheel reads them from that file.
 
 ## Pull requests
 

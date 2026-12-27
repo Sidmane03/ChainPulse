@@ -68,6 +68,7 @@ python -m chainpulse dashboard
 - Each feed is validated and stored in its own DuckDB file (`.chainpulse/npm.duckdb`, `pypi.duckdb`, `kev.duckdb`, `epss.duckdb`). A failed refresh preserves the last valid snapshot.
 - `scan` also accepts `--json` for machine-readable output and `--demo` for the bundled five-record sample.
 - Coverage warns when a feed check is older than 48 hours, when entries are skipped (ranges, markers, URLs, extras, editables), or when range evidence is unresolved.
+- A lockfile with duplicate JSON keys is rejected before saving a scan. Check the file for a merge conflict or regenerate it. npm entries with malformed registry URLs or nonstandard ports appear under skipped entries.
 
 ### Triage priority order (`triage-v1`)
 
@@ -137,7 +138,7 @@ python -m unittest discover -s tests -v
 
 ## Security & Privacy
 
-- All scans run locally; the dashboard binds only to `127.0.0.1` (16 MiB browser upload limit).
+- The dashboard binds to `127.0.0.1` and processes uploads in memory. The browser request limit is 16 MiB. The CLI accepts up to 64 MiB per file.
 - Saved history in `.chainpulse/history.duckdb` retains dependency observations and input references; keep it private.
 - See [SECURITY.md](SECURITY.md) for reporting vulnerabilities and [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
 

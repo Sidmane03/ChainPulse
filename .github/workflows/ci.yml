@@ -21,8 +21,11 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      - name: Install dependencies
-        run: python -m pip install -r requirements.txt
+      - name: Install ChainPulse and its dependencies
+        run: python -m pip install .
+
+      - name: Check the installed dashboard outside the source tree
+        run: python -I -c "from chainpulse import dashboard; assert len(dashboard.dashboard_demo.build()) == 3"
 
       - name: Byte-compile sources
         run: python -m compileall -q chainpulse examples tests

@@ -14,6 +14,16 @@ from .sample import SOURCE, load_demo
 from .store import now
 
 HISTORY = Path(".chainpulse/history.duckdb")
+FILENAMES = {"npm": "package-lock.json", "PyPI": "requirements.txt"}
+INPUT_LIMIT = 64 * 1024 * 1024
+
+
+def unique_keys(pairs):
+    """Reject ambiguous JSON instead of silently dropping an earlier dependency."""
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("Duplicate JSON key in scan input")
+    return obj
 
 
 def _candidates(ecosystem, names, demo):
@@ -87,24 +97,25 @@ def _save(report):
                     json.dumps(report, allow_nan=False)])
 
 
-def _analyze(ecosystem, path, demo):
-    if path.stat().st_size > 64 * 1024 * 1024:
-        raise ValueError(f"{ecosystem} input exceeds 64 MiB")
-    text = path.read_text(encoding="utf-8-sig")
-    if ecosystem == "PyPI":
-        rows, skipped = pypi.dependencies(text)
-    else:
-        rows, skipped = npm.dependencies(json.loads(text))
-    names = {name for name, _ in rows}
-    meta, records = _candidates(ecosystem, names, demo)
+def new_report(project, references, observed_at, *, demo=False):
+    kind = "mixed" if len(references) > 1 else next(iter(references))
+    return {
+        "scan_id": str(uuid4()), "observed_at": observed_at,
+        "project_id": project,
+        "project_type": kind, "input": next(iter(references.values())), "inputs": references,
+        "coverage": "limited demo" if demo else f"{kind} snapshot",
+        "catalogs": {}, "coverage_counts": {}, "incomplete": demo,
+        "dependencies": [], "skipped": [], "findings": [],
+    }
+
+
+def add_dependencies(report, ecosystem, rows, skipped, meta, records):
+    """Match one ecosystem and append its evidence and coverage to this scan."""
     by_name = defaultdict(list)
     for group, record in records or []:
         for package, affected in catalog.entries(record, ecosystem):
-            if package in names:
-                by_name[package].append((group, record, affected))
+            by_name[package].append((group, record, affected))
 
-    observations = []
-    findings = []
     counts = {"versions": len(rows), "checked": 0, "uncertain": 0, "unchecked": 0,
               "skipped": len(skipped)}
     for (name, version), paths in sorted(rows.items()):
@@ -115,13 +126,26 @@ def _analyze(ecosystem, path, demo):
         else:
             status = "uncertain" if warnings else "checked"
         counts[status] += 1
-        observations.append({"ecosystem": ecosystem, "package": name, "version": version,
-                             "paths": paths, "matches": len(matches), "warnings": warnings,
-                             "status": status})
-        findings.extend(matches)
-    for entry in skipped:
-        entry["ecosystem"] = ecosystem
-    return meta, counts, observations, skipped, findings
+        report["dependencies"].append({
+            "ecosystem": ecosystem, "package": name, "version": version, "paths": paths,
+            "matches": len(matches), "warnings": warnings, "status": status,
+        })
+        report["findings"].extend(matches)
+    report["skipped"].extend(entry | {"ecosystem": ecosystem} for entry in skipped)
+    report["catalogs"][ecosystem] = meta
+    report["coverage_counts"][ecosystem] = counts
+    if not rows or skipped or meta["warnings"] or counts["uncertain"] or counts["unchecked"]:
+        report["incomplete"] = True
+    # Preserve the primary catalog field used by older npm clients.
+    report.setdefault("catalog", meta)
+
+
+def _read(path, ecosystem):
+    with path.open("rb") as source:
+        data = source.read(INPUT_LIMIT + 1)
+    if len(data) > INPUT_LIMIT:
+        raise ValueError(f"{ecosystem} input exceeds 64 MiB")
+    return data.decode("utf-8-sig")
 
 
 def scan(path: Path | None = None, *, requirements=None, project=None, demo=False, input_names=False):
@@ -139,30 +163,26 @@ def scan(path: Path | None = None, *, requirements=None, project=None, demo=Fals
     if demo and requirements:
         raise ValueError("The limited --demo only covers npm. Use python -m examples.coverage_demo")
     primary = next(iter(inputs.values()))
-    # Temporary browser and fixture files have no durable absolute path.
-    references = {key: value.name if input_names else str(value) for key, value in inputs.items()}
-    kind = "mixed" if len(inputs) > 1 else next(iter(inputs))
-    report = {
-        "scan_id": str(uuid4()), "observed_at": now(),
-        "project_id": project or str(uuid5(NAMESPACE_URL, primary.parent.as_uri())),
-        "project_type": kind, "input": next(iter(references.values())), "inputs": references,
-        "coverage": "limited demo" if demo else f"{kind} snapshot",
-        "catalogs": {}, "coverage_counts": {}, "incomplete": demo,
-        "dependencies": [], "skipped": [], "findings": [],
-    }
-    for ecosystem, file in inputs.items():
-        meta, counts, observations, skipped, findings = _analyze(ecosystem, file, demo)
-        report["catalogs"][ecosystem] = meta
-        report["coverage_counts"][ecosystem] = counts
-        report["dependencies"].extend(observations)
-        report["skipped"].extend(skipped)
-        report["findings"].extend(findings)
-        if not observations or skipped or meta["warnings"] or counts["uncertain"] or counts["unchecked"]:
-            report["incomplete"] = True
+    project = project or str(uuid5(NAMESPACE_URL, primary.parent.as_uri()))
+    references = {key: file.name if input_names else str(file) for key, file in inputs.items()}
+    return scan_inputs(inputs, project, references=references, demo=demo)
+
+
+def scan_inputs(inputs: dict[str, Path | str], project, *, references=None, demo=False):
+    """Use paths from the CLI or text from the dashboard. Never open a browser-supplied path."""
+    if references is None:
+        references = {key: FILENAMES[key] for key in inputs}
+    report = new_report(project, references, now(), demo=demo)
+    for ecosystem, source in inputs.items():
+        text = _read(source, ecosystem) if isinstance(source, Path) else source.removeprefix("\ufeff")
+        if ecosystem == "PyPI":
+            rows, skipped = pypi.dependencies(text)
+        else:
+            rows, skipped = npm.dependencies(json.loads(text, object_pairs_hook=unique_keys))
+        meta, records = _candidates(ecosystem, {name for name, _ in rows}, demo)
+        add_dependencies(report, ecosystem, rows, skipped, meta, records)
     if not any(meta["collected"] for meta in report["catalogs"].values()):
         raise ValueError(". ".join(w for meta in report["catalogs"].values() for w in meta["warnings"]))
-    # Preserve the primary input and catalog fields used by older npm clients.
-    report["catalog"] = next(iter(report["catalogs"].values()))
     triage.enrich(report, demo=demo)
     _save(report)
     return report
@@ -189,7 +209,16 @@ def lines(report):
     else:
         yield "Complete coverage of the supported inputs."
     yield from triage.header(report)
-    for item in report["findings"]:
+    yield from _finding_lines(report["findings"])
+    for item in report["dependencies"]:
+        for warning in item["warnings"]:
+            yield f"{item['status'].capitalize()}: {item['ecosystem']} {item['package']}@{item['version']} {warning}"
+    for item in report["skipped"]:
+        yield f"Skipped {item['ecosystem']} {item['path']}: {item['reason']}"
+
+
+def _finding_lines(findings):
+    for item in findings:
         yield f"[{item['priority']}] {item['ecosystem']} {item['package']}@{item['version']}  {item['group']}"
         yield from triage.explain(item)
         for source in item["sources"]:
@@ -200,8 +229,3 @@ def lines(report):
                 if "events" in evidence:
                     yield "    " + ", ".join(f"{k} {v}" for event in evidence["events"]
                                              for k, v in event.items())
-    for item in report["dependencies"]:
-        for warning in item["warnings"]:
-            yield f"{item['status'].capitalize()}: {item['ecosystem']} {item['package']}@{item['version']} {warning}"
-    for item in report["skipped"]:
-        yield f"Skipped {item['ecosystem']} {item['path']}: {item['reason']}"

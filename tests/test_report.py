@@ -90,6 +90,15 @@ class ReportTests(unittest.TestCase):
         self.assertTrue(report["incomplete"])
         self.assertFalse(any(f["version"] == "4.17.21" for f in report["findings"]))
 
+    def test_ambiguous_or_oversize_lockfile_never_becomes_a_baseline(self):
+        self.path.write_text('{"lockfileVersion":3,"packages":{"":{},'
+                             '"node_modules/widget":{"version":"1.0.0","version":"2.0.0"}}}')
+        with self.assertRaisesRegex(ValueError, "Duplicate JSON key"):
+            scan(self.path, demo=True)
+        with patch("chainpulse.report.INPUT_LIMIT", 10), self.assertRaisesRegex(ValueError, "exceeds"):
+            scan(self.path, demo=True)
+        self.assertFalse(HISTORY.exists())
+
     def test_scoped_range_and_fixed_boundary(self):
         self.publish(advisory("A", affected=[{
             "package": {"ecosystem": "npm", "name": "@example/x"},

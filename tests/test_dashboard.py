@@ -3,19 +3,21 @@ import tempfile
 import threading
 import unittest
 from contextlib import chdir
+from email.message import Message
+from io import BytesIO
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 import httpx
 
-from chainpulse import dashboard, history, report
+from chainpulse import dashboard, dashboard_demo, history, report
 from examples.coverage_demo import prepare
-from examples.dashboard_demo import build
 
 
 class DashboardTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.demo = build()
+        cls.demo = dashboard_demo.build()
 
     def setUp(self):
         self.enterContext(chdir(self.enterContext(tempfile.TemporaryDirectory())))
@@ -39,6 +41,43 @@ class DashboardTest(unittest.TestCase):
         self.assertFalse(report.HISTORY.exists())
         first = self.client.get("/data", params={"demo": 1, "scan": demo["scans"][0]["scan_id"]})
         self.assertEqual(len(first.json()["report"]["findings"]), 7)
+        self.assertTrue(self.client.get("/data?project=").json()["demo"])
+
+    def test_demo_does_not_use_working_directory_or_database(self):
+        with (patch("os.chdir", side_effect=AssertionError("changed working directory")),
+              patch("duckdb.connect", side_effect=AssertionError("opened database"))):
+            scans = dashboard_demo.build()
+        self.assertEqual([len(row["findings"]) for row in scans], [7, 8, 8])
+        self.assertFalse(report.HISTORY.exists())
+
+    def test_ambiguous_or_invalid_uploads_do_not_write_history(self):
+        headers = self.headers | {"Content-Type": "application/json"}
+        for body in (b'{"project":"private","project":"other","requirements.txt":"lib==1"}',
+                     b'{"project":"bad\xff","requirements.txt":"lib==1"}',
+                     br'{"project":"\ud800","requirements.txt":"lib==1"}'):
+            response = self.client.post("/scan", headers=headers, content=body)
+            self.assertEqual(response.status_code, 400)
+            self.assertNotIn("private", response.text)
+        self.assertFalse(report.HISTORY.exists())
+
+    def test_database_diagnostic_omits_private_data(self):
+        with (patch("chainpulse.report.scan_inputs", side_effect=OSError("private path")),
+              self.assertLogs("chainpulse.dashboard", level="WARNING") as logs):
+            response = self.client.post("/scan", headers=self.headers, json={
+                "project": "private name", "requirements.txt": "private==1"})
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("OSError", logs.output[0])
+        self.assertNotIn("private", str(logs.output) + response.text)
+
+    def test_rejects_ambiguous_or_incomplete_request_bodies(self):
+        for extra, value in (("Content-Length", "4"), ("Transfer-Encoding", "chunked"), (None, None)):
+            handler = Mock(headers=Message(), rfile=BytesIO(b"{}"))
+            handler.headers["Content-Length"] = "4"
+            if extra:
+                handler.headers[extra] = value
+            dashboard.Handler.do_POST(handler)
+            self.assertEqual(handler.send.call_args.args[1], 400)
+            handler.allowed.assert_not_called()
 
     def test_no_filesystem_or_cross_origin_access(self):
         self.assertEqual(self.client.get("/README.md").status_code, 404)
@@ -57,8 +96,9 @@ class DashboardTest(unittest.TestCase):
         lock = {"lockfileVersion": 3, "packages": {"": {}, "node_modules/demo-lib": {"version": "1.0.0"}}}
         project = "Atlas Checkout"
         for pins in ("demo.lib==1.0", "demo.lib>=1.0", "demo.lib==2.0"):
-            saved = self.client.post("/scan", headers=self.headers, json={
-                "project": project, "requirements.txt": pins, "package-lock.json": json.dumps(lock)})
+            with patch("tempfile.TemporaryDirectory", side_effect=AssertionError("wrote upload")):
+                saved = self.client.post("/scan", headers=self.headers, json={
+                    "project": project, "requirements.txt": "\ufeff" + pins, "package-lock.json": json.dumps(lock)})
             self.assertEqual(saved.status_code, 200, saved.text)
         latest = self.client.get("/data", params=saved.json()).json()
         self.assertFalse(latest["demo"])

@@ -22,12 +22,11 @@ const date = stamp => stamp ? new Date(stamp).toLocaleDateString("en-US",
   {month:"short", day:"numeric", year:"numeric", timeZone:"UTC"}) : "Unknown";
 const time = stamp => stamp ? date(stamp) + " · " + new Date(stamp).toISOString().slice(11,19) + " UTC" : "Unknown";
 const percent = p => p == null ? "Unknown" : Number((100*p).toPrecision(4)) + "%";
-const kev = item => item.driver.kev == null ? "Unknown" : item.driver.kev ? "Listed" : "Not listed";
+const kev = listed => listed == null ? "Unknown" : listed ? "Listed" : "Not listed";
 const tabs = ["Overview", "Scan history", "Coverage"];
 const dialog = $("dialog");
 let data, report, selected, view = tabs[0], request = 0;
 let filters = {};
-const reset = () => { filters = {}; };
 const findScan = id => data.scans.find(row => row.scan_id === id);
 const color = priority => "p" + data.priorities.indexOf(priority);
 const badge = priority => `<span class="badge ${color(priority)}"><i></i>${esc(priority)}</span>`;
@@ -51,11 +50,12 @@ async function load(params = {}, nextView = tabs[0]) {
     data = result;
     report = data.report;
     selected = report && findScan(report.scan_id);
-    reset();
+    filters = {};
     view = nextView;
     render();
     window.scrollTo(0, 0);
   } catch (error) {
+    if (id !== request) return;
     $("#error").hidden = false;
     $("#error").textContent = error.message;
     if (!data) $("#page").textContent = "Reload to try again.";
@@ -158,20 +158,23 @@ function setupFilters() {
       drawRows();
     };
   }
-  $("#reset").onclick = () => { reset(); render(); $(".search input").focus(); };
+  $("#reset").onclick = () => { filters = {}; render(); $(".search input").focus(); };
   drawRows();
 }
 
 function drawRows() {
   const result = [];
+  const newFindings = new Set(selected.changes?.new);
   const term = (filters.search || "").trim().toLowerCase();
   const matches = (key,value) => !filters[key] || filters[key] === value;
   report.findings.forEach((f,i) => {
-    const ids = f.sources.flatMap(s => [s.id,...s.aliases]);
     if (!matches("Priority", f.priority) || !matches("Ecosystem", f.ecosystem) ||
-        !matches("KEV", kev(f)) || !matches("Malicious", f.malicious.length ? "Yes" : "No") ||
-        ![f.package, f.version, f.group, ...ids].join(" ").toLowerCase().includes(term)) return;
-    const state = selected.changes ? (selected.changes.new.includes(i) ? "new" : "persistent") : null;
+        !matches("KEV", kev(f.driver.kev)) || !matches("Malicious", f.malicious.length ? "Yes" : "No")) return;
+    if (term) {
+      const ids = f.sources.flatMap(s => [s.id,...s.aliases]);
+      if (![f.package, f.version, f.group, ...ids].join(" ").toLowerCase().includes(term)) return;
+    }
+    const state = selected.changes ? (newFindings.has(i) ? "new" : "persistent") : null;
     result.push(`<button class="row" data-finding="${i}">
       <span>${badge(f.priority)}</span>
       <span class="package"><b>${esc(f.package)}</b> <code>${esc(f.version)}</code></span>
@@ -275,7 +278,7 @@ function detail(row, item) {
     <h3>Priority signals</h3>
     ${item.evidence.map(e => `<article><b>${esc(e.cve || "No CVE")}</b>
       ${e.cve === item.driver.cve && !item.malicious.length ? " · Drives rank" : ""}
-      <p>CISA KEV · ${kev({driver:e})} ${e.kev_date ? date(e.kev_date) : ""}<br>
+      <p>CISA KEV · ${kev(e.kev)} ${e.kev_date ? date(e.kev_date) : ""}<br>
       FIRST EPSS · ${percent(e.epss)} ${e.score_date ? date(e.score_date) : ""}<br>
       CVSS · ${e.cvss ? esc(e.cvss.score)+" (v"+esc(e.cvss.version)+", "+esc(e.cvss.source)+")" : "Unknown"}</p></article>`).join("")}
     <h3>Advisory evidence (${item.sources.length})</h3>

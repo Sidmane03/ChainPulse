@@ -35,21 +35,18 @@ def _identities(item):
     return {(item["ecosystem"], item["package"], item["version"], key) for key in ids}
 
 
-def _index(findings):
-    return set().union(*map(_identities, findings))
-
-
 def compare(before, after):
     """Return row indexes into each original ranking, even after alias merges or splits."""
     if before["project_id"] != after["project_id"] or before["incomplete"] or after["incomplete"]:
         raise ValueError("Compare complete scans of the same project")
-    old, new = before["findings"], after["findings"]
-    past, current = _index(old), _index(new)
+    old = [_identities(item) for item in before["findings"]]
+    new = [_identities(item) for item in after["findings"]]
+    past, current = set().union(*old), set().union(*new)
     changes = {"new": [], "persistent": [], "gone": []}
-    for i, item in enumerate(new):
-        key = "new" if past.isdisjoint(_identities(item)) else "persistent"
+    for i, ids in enumerate(new):
+        key = "new" if past.isdisjoint(ids) else "persistent"
         changes[key].append(i)
-    changes["gone"] = [i for i, item in enumerate(old) if current.isdisjoint(_identities(item))]
+    changes["gone"] = [i for i, ids in enumerate(old) if current.isdisjoint(ids)]
     return changes
 
 
