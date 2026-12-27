@@ -16,6 +16,10 @@ def clean(value):
     return "".join(c if c.isprintable() else " " for c in str(value))
 
 
+def print_line(text):
+    print(clean(text))
+
+
 def print_run(run):
     status = "unfinished" if run["status"] == "running" else run["status"]
     print(f"Attempt #{run['id']} {status} | {run['finished'] or run['started']}")
@@ -48,51 +52,51 @@ def inventory_status(data, demo):
         return " ".join(f"{k}={group.get(k, 0)}" for k in sorted(set(group) | set(required)))
 
     print("ChainPulse | MCP inventory |", "offline example" if demo else "live sources")
-    print(clean(f"projects={data['projects']} remote-only={data['remote_only']} "
-                f"repo-backed={data['repo_backed']} | {counts(data['project_types'])}"))
-    print(clean(f"Coverage | {counts(data['coverage'])}"))
-    print(clean(f"listings={data['listings']} | {counts(data['lifecycle'])}"))
+    print_line(f"projects={data['projects']} remote-only={data['remote_only']} "
+               f"repo-backed={data['repo_backed']} | {counts(data['project_types'])}")
+    print_line(f"Coverage | {counts(data['coverage'])}")
+    print_line(f"listings={data['listings']} | {counts(data['lifecycle'])}")
     kinds = ("npm", "pypi", "mcpb")
-    print(clean(f"Package types per listing | {counts(data['packages'], kinds)}"))
+    print_line(f"Package types per listing | {counts(data['packages'], kinds)}")
     checkpoints = {c["source_name"]: c for c in data["checkpoints"]}
     for run in data["runs"]:
         source = run["source_name"]
         title = "docker (archived)" if source == "docker" else source
-        print(clean(f"{title} | {run['status']} at {run['finished_at'] or run['started_at']} | "
-                    f"checked={run['items_checked']} inserted={run['items_inserted']} "
-                    f"updated={run['items_updated']} unchanged={run['items_unchanged']}"))
+        print_line(f"{title} | {run['status']} at {run['finished_at'] or run['started_at']} | "
+                   f"checked={run['items_checked']} inserted={run['items_inserted']} "
+                   f"updated={run['items_updated']} unchanged={run['items_unchanged']}")
         group = data["by_source"].get(source)
         if group:
-            print(clean(f"  Saved listings={group['listings']} remote-only={group['remote_only']} "
-                        f"repo-backed={group['repo_backed']} | {counts(group['packages'], kinds)}"))
+            print_line(f"  Saved listings={group['listings']} remote-only={group['remote_only']} "
+                       f"repo-backed={group['repo_backed']} | {counts(group['packages'], kinds)}")
         if source in checkpoints:
             point = checkpoints[source]
-            print(clean(f"  Last complete refresh {point['last_success_at']}" +
-                        (f" | updated_since={point['updated_since']}" if point["updated_since"] else "")))
+            print_line(f"  Last complete refresh {point['last_success_at']}" +
+                       (f" | updated_since={point['updated_since']}" if point["updated_since"] else ""))
         for warning in run["warnings"] or ([run["reason"]] if run["reason"] else []):
-            print(clean(f"  Warning | {warning}"))
+            print_line(f"  Warning | {warning}")
 
 
 def inventory_show(project):
-    print(clean(f"{project['display_name']} | {project['project_id']}"))
-    print(clean(f"{project['project_type']} | {project['classification_source']} | "
-                f"{project['coverage_status']}"))
+    print_line(f"{project['display_name']} | {project['project_id']}")
+    print_line(f"{project['project_type']} | {project['classification_source']} | "
+               f"{project['coverage_status']}")
     if project["canonical_repo_url"]:
-        print(clean(f"Repository {project['canonical_repo_url']} "
-                    f"{project['monorepo_path'] or ''}"))
-    print(clean(f"First seen {project['first_seen_at']} | last checked {project['last_checked_at']}"))
+        print_line(f"Repository {project['canonical_repo_url']} "
+                   f"{project['monorepo_path'] or ''}")
+    print_line(f"First seen {project['first_seen_at']} | last checked {project['last_checked_at']}")
     for row in project["listings"]:
-        print(clean(f"{row['registry_source']} | {row['external_id']} | "
-                    f"{row['version'] or 'no version'} | {row['lifecycle_status']} | "
-                    f"{row['coverage_status']}"))
-        print(clean(f"  {row['listing_url']}"))
+        print_line(f"{row['registry_source']} | {row['external_id']} | "
+                   f"{row['version'] or 'no version'} | {row['lifecycle_status']} | "
+                   f"{row['coverage_status']}")
+        print_line(f"  {row['listing_url']}")
         for field in ("source_published_at", "source_updated_at", "status_changed_at",
                       "is_latest", "collected_at", "raw_hash"):
             if row[field] is not None:
-                print(clean(f"  {field}={row[field]}"))
+                print_line(f"  {field}={row[field]}")
         for field in ("packages", "remotes"):
             if row[field]:
-                print(clean(f"  {field}={json.dumps(row[field], sort_keys=True)}"))
+                print_line(f"  {field}={json.dumps(row[field], sort_keys=True)}")
 
 
 def inventory_command(args):
@@ -151,7 +155,7 @@ def scan_command(args):
         print(json.dumps(result, indent=2))
     else:
         for line in report.lines(result):
-            print(clean(line))
+            print_line(line)
     return 0
 
 

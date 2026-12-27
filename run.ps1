@@ -14,28 +14,14 @@ if (-not (Test-Path $Py)) {
     exit 1
 }
 
-switch ($Command.ToLower()) {
-    "ui" {
-        & $Py -m chainpulse dashboard @Rest
-    }
-    "mcp" {
-        & $Py -m chainpulse inventory-refresh --source official reference --max-pages 2
-    }
-    "mcp-full" {
-        & $Py -m chainpulse inventory-refresh @Rest
-    }
-    "mcp-demo" {
-        & $Py -m chainpulse inventory-refresh --offline
-    }
-    "mcp-status" {
-        & $Py -m chainpulse inventory-status @Rest
-    }
-    "mcp-show" {
-        & $Py -m chainpulse inventory-show @Rest
-    }
-    "scan" {
-        & $Py -m chainpulse scan @Rest
-    }
+switch ($Command) {
+    "ui"         { & $Py -m chainpulse dashboard @Rest }
+    "mcp"        { & $Py -m chainpulse inventory-refresh --source official reference --max-pages 2 }
+    "mcp-full"   { & $Py -m chainpulse inventory-refresh @Rest }
+    "mcp-demo"   { & $Py -m chainpulse inventory-refresh --offline }
+    "mcp-status" { & $Py -m chainpulse inventory-status @Rest }
+    "mcp-show"   { & $Py -m chainpulse inventory-show @Rest }
+    "scan"       { & $Py -m chainpulse scan @Rest }
     default {
         Write-Host ""
         Write-Host "ChainPulse Quick Launcher" -ForegroundColor Cyan
