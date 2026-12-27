@@ -4,7 +4,6 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from unicodedata import category
 
 import duckdb
 
@@ -14,7 +13,7 @@ from .store import latest, read_record, refresh
 
 def clean(value):
     """Keep source text printable on one terminal line."""
-    return "".join(c if category(c)[0] not in "CZ" or c == " " else " " for c in str(value))
+    return "".join(c if c.isprintable() else " " for c in str(value))
 
 
 def print_run(run):
@@ -105,62 +104,148 @@ def inventory_command(args):
 
     path = inventory.store_path(args.demo)
     runs = []
-    try:
-        if args.command == "inventory-refresh":
-            runs = mcp_seeds.refresh(args.source, offline=args.demo, max_pages=args.max_pages,
-                                     progress=progress)
-        if not path.exists():
-            suffix = " --offline" if args.demo else ""
-            print(f"No inventory. Run inventory-refresh{suffix} first.", file=sys.stderr)
-            return 1
-        if args.command == "inventory-show":
-            project = inventory.show(path, args.key)
-            if not project:
-                print("No matching inventory project.", file=sys.stderr)
-                return 1
-            inventory_show(project)
-        else:
-            data = inventory.summary(path)
-            if args.command == "inventory-status" and args.json:
-                print(json.dumps(data, indent=2, sort_keys=True))
-            else:
-                inventory_status(data, args.demo)
-        return int(any(r["status"] in ("failed", "interrupted") for r in runs))
-    except (duckdb.Error, OSError, ValueError) as exc:
-        print(clean(f"Inventory unavailable | {exc}"), file=sys.stderr)
+    if args.command == "inventory-refresh":
+        runs = mcp_seeds.refresh(args.source, offline=args.demo, max_pages=args.max_pages,
+                                 progress=progress)
+    if not path.exists():
+        suffix = " --offline" if args.demo else ""
+        print(f"No inventory. Run inventory-refresh{suffix} first.", file=sys.stderr)
         return 1
-    except KeyboardInterrupt:
-        print("Inventory refresh interrupted. Retry the same command.", file=sys.stderr)
-        return 130
+    if args.command == "inventory-show":
+        project = inventory.show(path, args.key)
+        if not project:
+            print("No matching inventory project.", file=sys.stderr)
+            return 1
+        inventory_show(project)
+        return 0
+    data = inventory.summary(path)
+    if args.command == "inventory-status" and args.json:
+        print(json.dumps(data, indent=2, sort_keys=True))
+    else:
+        inventory_status(data, args.demo)
+    return int(any(r["status"] in ("failed", "interrupted") for r in runs))
+
+
+def dashboard_command(args):
+    from .dashboard import serve
+
+    serve(args.port, args.demo)
+    return 0
+
+
+def feed_command(args):
+    from .feeds import refresh as refresh_feed
+
+    meta = refresh_feed(args.feed, args.file)
+    print(f"{args.feed.upper()} | {meta['count']} CVEs | snapshot {clean(meta['date'])}"
+          f" | collected {meta['collected']} | {meta['source']}")
+    return 0
+
+
+def scan_command(args):
+    from . import report
+
+    result = report.scan(args.lockfile, requirements=args.requirements,
+                         project=args.project, demo=args.demo)
+    if args.json:
+        print(json.dumps(result, indent=2))
+    else:
+        for line in report.lines(result):
+            print(clean(line))
+    return 0
+
+
+def catalog_command(args):
+    from .catalog import refresh_catalog
+
+    meta = refresh_catalog(args.archive, ecosystem=args.ecosystem)
+    state = "unchanged" if meta.get("unchanged") else "published"
+    print(f"OSV {args.ecosystem} catalog {state} | {meta['source']} | collected {meta['collected']}"
+          f" | checked {meta['checked']}")
+    print(f"active={meta['active']} withdrawn={meta['withdrawn']}")
+    return 0
+
+
+def sample_command(args):
+    mode = "live" if args.live else "demo"
+    path = Path(".chainpulse") / f"{mode}.duckdb"
+    print(f"ChainPulse | {mode} | limited npm sample ({len(IDS)} IDs)")
+    if args.command in (None, "refresh"):
+        if args.live:
+            from .live import refresh_live
+            run = refresh_live(path)
+        else:
+            run = refresh(path)
+        print_run(run)
+        if run["status"] != "success":
+            print("No changes committed. Check status and retry the same command.", file=sys.stderr)
+            return 1
+        print("IDs:", " ".join(IDS))
+        return 0
+    if not path.exists():
+        print("No complete import. Run refresh" + (" --live" if args.live else "") + " first.")
+        return int(args.command == "show")
+    with duckdb.connect(str(path), read_only=True) as db:
+        if args.command == "show":
+            return show(db, args.id)
+        return sample_status(db)
+
+
+def sample_status(db):
+    attempt = latest(db)
+    if attempt:
+        print_run(attempt)
+    success = latest(db, success=True)
+    if success:
+        print(f"Last success: #{success['id']} at {success['finished']}")
+    else:
+        print("No complete import.")
+    failure = latest(db, success=False)
+    if failure and attempt and failure["id"] != attempt["id"]:
+        print("Last unsuccessful run:")
+        print_run(failure)
+    return 0
+
+
+def positive_int(value):
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be positive")
+    return number
 
 
 def main(argv=None):
     from .mcp_seeds import SOURCES
 
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.set_defaults(run=sample_command, live=False, failure="Cannot access sample")
     commands = parser.add_subparsers(dest="command")
     collect = commands.add_parser("inventory-refresh", help="Refresh public MCP server listings")
     collect.add_argument("--offline", dest="demo", action="store_true", help="Use isolated demo data")
     collect.add_argument("--source", choices=SOURCES, nargs="+", action="extend", help="Default is all")
-    collect.add_argument("--max-pages", type=int, help="Cap Official Registry pages without checkpointing")
+    collect.add_argument("--max-pages", type=positive_int, help="Cap Official Registry pages without checkpointing")
     summary = commands.add_parser("inventory-status", help="Read inventory counts and latest runs")
     summary.add_argument("--json", action="store_true")
     project = commands.add_parser("inventory-show", help="Inspect a project and its source listings")
     project.add_argument("key", metavar="id-or-name")
+    for command in (collect, summary, project):
+        command.set_defaults(run=inventory_command, failure="Inventory unavailable")
     for command in (summary, project):
         command.add_argument("--demo", action="store_true", help="Read the isolated offline inventory")
     dashboard = commands.add_parser("dashboard", help="Open local history and scan files in a browser")
+    dashboard.set_defaults(run=dashboard_command, failure="Cannot start dashboard")
     dashboard.add_argument("--demo", action="store_true", help="Start with the isolated offline example")
     dashboard.add_argument("--port", type=int, default=8765, help="Local port (default 8765)")
     for ecosystem in ("npm", "PyPI"):
         catalog = commands.add_parser(f"{ecosystem.lower()}-refresh", help=f"Refresh OSV {ecosystem}")
         catalog.add_argument("--archive", type=Path, help=f"Use a local OSV {ecosystem} all.zip instead")
-        catalog.set_defaults(ecosystem=ecosystem)
+        catalog.set_defaults(run=catalog_command, ecosystem=ecosystem, failure="Catalog refresh failed")
     for feed, title in (("kev", "CISA KEV JSON"), ("epss", "FIRST EPSS CSV or CSV.gz")):
         command = commands.add_parser(f"{feed}-refresh", help=f"Refresh {title}")
         command.add_argument("--file", type=Path, help=f"Import a complete local {title}")
-        command.set_defaults(feed=feed)
+        command.set_defaults(run=feed_command, feed=feed, failure=f"{feed.upper()} refresh failed")
     scan = commands.add_parser("scan", help="Check local npm v3 and exact Python pins")
+    scan.set_defaults(run=scan_command, failure="Scan failed")
     scan.add_argument("lockfile", type=Path, nargs="?", help="package-lock.json or requirements.txt")
     scan.add_argument("--requirements", type=Path, help="Check plain Python name==version pins")
     scan.add_argument("--demo", action="store_true", help="Use the bundled five advisories")
@@ -170,96 +255,17 @@ def main(argv=None):
     status = commands.add_parser("status", help="Inspect the last import")
     detail = commands.add_parser("show", help="Inspect one saved advisory")
     detail.add_argument("id")
-    parser.set_defaults(live=False)
     for command in (sync, status, detail):
         command.add_argument("--live", action="store_true", help="Use the separate OSV live store")
     args = parser.parse_args(argv)
-    if args.command in ("inventory-refresh", "inventory-status", "inventory-show"):
-        if args.command == "inventory-refresh" and args.max_pages is not None and args.max_pages < 1:
-            parser.error("--max-pages must be positive")
-        return inventory_command(args)
-    if args.command == "dashboard":
-        from .dashboard import serve
-        try:
-            serve(args.port, args.demo)
-            return 0
-        except (OSError, OverflowError, ValueError, duckdb.Error) as exc:
-            print(f"Cannot start dashboard: {clean(exc)}", file=sys.stderr)
-            return 1
-    if hasattr(args, "feed"):
-        from .feeds import refresh as refresh_feed
-        try:
-            meta = refresh_feed(args.feed, args.file)
-        except (duckdb.Error, OSError, TypeError, ValueError) as exc:
-            print(f"{args.feed.upper()} refresh failed: {clean(exc)}", file=sys.stderr)
-            return 1
-        print(f"{args.feed.upper()} | {meta['count']} CVEs | snapshot {clean(meta['date'])}"
-              f" | collected {meta['collected']} | {meta['source']}")
-        return 0
-    if args.command == "scan":
-        from . import report
-        try:
-            result = report.scan(args.lockfile, requirements=args.requirements,
-                                 project=args.project, demo=args.demo)
-            if args.json:
-                print(json.dumps(result, indent=2))
-            else:
-                for line in report.lines(result):
-                    print(clean(line))
-            return 0
-        except (duckdb.Error, OSError, TypeError, ValueError, RecursionError) as exc:
-            print(f"Scan failed: {clean(exc)}", file=sys.stderr)
-            return 1
-    if hasattr(args, "ecosystem"):
-        from .catalog import refresh_catalog
-        try:
-            meta = refresh_catalog(args.archive, ecosystem=args.ecosystem)
-        except (duckdb.Error, OSError, ValueError) as exc:
-            print(f"Catalog refresh failed: {clean(exc)}", file=sys.stderr)
-            return 1
-        state = "unchanged" if meta.get("unchanged") else "published"
-        print(f"OSV {args.ecosystem} catalog {state} | {meta['source']} | collected {meta['collected']}"
-              f" | checked {meta['checked']}")
-        print(f"active={meta['active']} withdrawn={meta['withdrawn']}")
-        return 0
-    mode = "live" if args.live else "demo"
-    path = Path(".chainpulse") / f"{mode}.duckdb"
-    print(f"ChainPulse | {mode} | limited npm sample ({len(IDS)} IDs)")
     try:
-        if args.command in (None, "refresh"):
-            if args.live:
-                from .live import refresh_live
-                run = refresh_live(path)
-            else:
-                run = refresh(path)
-            print_run(run)
-            if run["status"] != "success":
-                print("No changes committed. Check status and retry the same command.", file=sys.stderr)
-                return 1
-            print("IDs:", " ".join(IDS))
-            return 0
-        if not path.exists():
-            print("No complete import. Run refresh" + (" --live" if args.live else "") + " first.")
-            return int(args.command == "show")
-        with duckdb.connect(str(path), read_only=True) as db:
-            if args.command == "show":
-                return show(db, args.id)
-            attempt = latest(db)
-            if attempt:
-                print_run(attempt)
-            success = latest(db, success=True)
-            if success:
-                print(f"Last success: #{success['id']} at {success['finished']}")
-            else:
-                print("No complete import.")
-            failure = latest(db, success=False)
-            if failure and attempt and failure["id"] != attempt["id"]:
-                print("Last unsuccessful run:")
-                print_run(failure)
-            return 0
-    except (duckdb.Error, OSError, ValueError) as exc:
-        print(f"Cannot access sample: {clean(exc)}", file=sys.stderr)
+        return args.run(args)
+    except (duckdb.Error, OSError, OverflowError, TypeError, ValueError, RecursionError) as exc:
+        print(f"{args.failure}: {clean(exc)}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        print("Interrupted. Retry the same command.", file=sys.stderr)
+        return 130
 
 
 if __name__ == "__main__":

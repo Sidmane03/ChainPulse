@@ -20,21 +20,12 @@ switch ($Command.ToLower()) {
     }
     "mcp" {
         & $Py -m chainpulse inventory-refresh --source official reference --max-pages 2
-        if ($LASTEXITCODE -eq 0) {
-            & $Py -m chainpulse inventory-status
-        }
     }
     "mcp-full" {
         & $Py -m chainpulse inventory-refresh @Rest
-        if ($LASTEXITCODE -eq 0) {
-            & $Py -m chainpulse inventory-status
-        }
     }
     "mcp-demo" {
         & $Py -m chainpulse inventory-refresh --offline
-        if ($LASTEXITCODE -eq 0) {
-            & $Py -m chainpulse inventory-status --demo
-        }
     }
     "mcp-status" {
         & $Py -m chainpulse inventory-status @Rest
@@ -58,5 +49,8 @@ switch ($Command.ToLower()) {
         Write-Host "  .\run.ps1 mcp-show <name>    Inspect a project/listing by name or ID"
         Write-Host "  .\run.ps1 scan <file>        Scan a package-lock.json or requirements.txt"
         Write-Host ""
+        return
     }
 }
+
+exit $LASTEXITCODE

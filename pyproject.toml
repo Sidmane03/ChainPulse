@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -9,16 +9,13 @@ description = "Local software supply chain threat intelligence and MCP server in
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
-dependencies = [
-    "duckdb==2.0.1",
-    "httpx==0.29.0",
-    "semver==3.2.2",
-    "cvss==3.6",
-    "packaging==26.4",
-]
+dynamic = ["dependencies"]
 
 [project.scripts]
 chainpulse = "chainpulse.__main__:main"
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
 
 [tool.setuptools.packages.find]
 include = ["chainpulse*"]

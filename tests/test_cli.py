@@ -47,6 +47,20 @@ class CliTests(unittest.TestCase):
     def test_terminal_controls(self):
         self.assertEqual(clean("ab\x1b\n\u202e!"), "ab   !")
 
+    def test_command_failures_are_sanitized_on_stderr(self):
+        for command, target, prefix in [
+            ("dashboard", "chainpulse.dashboard.serve", "Cannot start dashboard"),
+            ("scan", "chainpulse.report.scan", "Scan failed"),
+            ("npm-refresh", "chainpulse.catalog.refresh_catalog", "Catalog refresh failed"),
+            ("kev-refresh", "chainpulse.feeds.refresh", "KEV refresh failed"),
+        ]:
+            out, err = StringIO(), StringIO()
+            with (self.subTest(command=command), redirect_stdout(out), redirect_stderr(err),
+                  patch(target, side_effect=ValueError("bad\ninput\x1b"))):
+                self.assertEqual(main([command]), 1)
+                self.assertEqual(out.getvalue(), "")
+                self.assertEqual(err.getvalue(), f"{prefix}: bad input \n")
+
     def test_inventory_offline_session(self):
         with patch("httpx.Client", side_effect=AssertionError("network")):
             self.assertIn("No inventory", self.invoke("inventory-status", code=1))
