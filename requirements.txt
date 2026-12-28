@@ -3,3 +3,5 @@ httpx==0.29.0
 semver==3.2.2
 cvss==3.6
 packaging==26.4
+fastapi==0.169.1
+uvicorn==0.58.0

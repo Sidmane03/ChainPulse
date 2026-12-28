@@ -1,14 +1,11 @@
 import json
 import tempfile
-import threading
 import unittest
 from contextlib import chdir
-from email.message import Message
-from io import BytesIO
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
-import httpx
+from fastapi.testclient import TestClient
 
 from chainpulse import dashboard, dashboard_demo, history, report
 from examples.coverage_demo import prepare
@@ -21,13 +18,13 @@ class DashboardTest(unittest.TestCase):
 
     def setUp(self):
         self.enterContext(chdir(self.enterContext(tempfile.TemporaryDirectory())))
-        self.server = self.enterContext(dashboard.Dashboard(0, self.demo, False))
-        worker = threading.Thread(target=self.server.serve_forever, args=(0.02,), daemon=True)
-        worker.start()
-        self.addCleanup(worker.join)
-        self.addCleanup(self.server.shutdown)
-        self.origin = "http://" + self.server.host
-        self.client = self.enterContext(httpx.Client(base_url=self.origin, trust_env=False))
+        self.app = dashboard.create_app(
+            self.demo,
+            sample_first=False,
+            allowed_hosts={"testserver"},
+        )
+        self.client = self.enterContext(TestClient(self.app))
+        self.origin = "http://testserver"
         self.headers = {"Origin": self.origin}
 
     def test_demo_and_assets(self):
@@ -35,6 +32,8 @@ class DashboardTest(unittest.TestCase):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200)
             self.assertIn("frame-ancestors 'none'", response.headers["content-security-policy"])
+            self.assertEqual(response.headers["x-content-type-options"], "nosniff")
+        self.assertEqual(self.client.get("/health").json(), {"status": "ok"})
         demo = self.client.get("/data").json()
         self.assertTrue(demo["demo"])
         self.assertEqual(len(demo["scans"]), 3)
@@ -69,15 +68,13 @@ class DashboardTest(unittest.TestCase):
         self.assertIn("OSError", logs.output[0])
         self.assertNotIn("private", str(logs.output) + response.text)
 
-    def test_rejects_ambiguous_or_incomplete_request_bodies(self):
-        for extra, value in (("Content-Length", "4"), ("Transfer-Encoding", "chunked"), (None, None)):
-            handler = Mock(headers=Message(), rfile=BytesIO(b"{}"))
-            handler.headers["Content-Length"] = "4"
-            if extra:
-                handler.headers[extra] = value
-            dashboard.Handler.do_POST(handler)
-            self.assertEqual(handler.send.call_args.args[1], 400)
-            handler.allowed.assert_not_called()
+    def test_rejects_oversized_or_bad_framing_requests(self):
+        headers = self.headers | {"Content-Type": "application/json", "Transfer-Encoding": "chunked"}
+        resp = self.client.post("/scan", headers=headers, content=b"{}")
+        self.assertEqual(resp.status_code, 400)
+        too_big = self.headers | {"Content-Type": "application/json", "Content-Length": str(dashboard.LIMIT + 1)}
+        resp = self.client.post("/scan", headers=too_big, content=b"{}")
+        self.assertEqual(resp.status_code, 413)
 
     def test_no_filesystem_or_cross_origin_access(self):
         self.assertEqual(self.client.get("/README.md").status_code, 404)
@@ -90,6 +87,24 @@ class DashboardTest(unittest.TestCase):
                         {"project": "x", "package-lock.json": "{"}, {"project": "x", "requirements.txt": 1}):
             self.assertEqual(self.client.post("/scan", headers=self.headers, json=payload).status_code, 400)
         self.assertFalse(report.HISTORY.exists())
+
+    def test_read_only_hosted_mode_disables_scan(self):
+        ro_app = dashboard.create_app(
+            self.demo,
+            sample_first=True,
+            allowed_hosts={"api.example.com"},
+            allowed_origins={"https://app.example.com"},
+            disable_scans=True,
+        )
+        client = TestClient(ro_app, base_url="https://api.example.com")
+        self.assertEqual(client.get("/data").status_code, 200)
+        resp = client.post(
+            "/scan",
+            headers={"Origin": "https://app.example.com"},
+            json={"project": "x", "requirements.txt": "demo==1.0"},
+        )
+        self.assertEqual(resp.status_code, 403)
+        self.assertIn("read-only", resp.json()["error"])
 
     def test_real_scan_coverage_persistence_and_demo_isolation(self):
         prepare()
