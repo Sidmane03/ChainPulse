@@ -3,71 +3,61 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ChainPulse · Findings</title>
+  <title>ChainPulse · Project findings</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <a href="#page" class="skip">Skip to results</a>
-  <header>
-    <button id="menu" aria-label="Navigation" aria-expanded="false" aria-controls="views">
-      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
-    </button>
-    <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#67e4c8"/>
-      <path d="M5 19h6l4-11 6 20 4-13 2 4h4" fill="none" stroke="#102833" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>ChainPulse</div>
-    <nav id="views" aria-label="Workspaces"></nav>
-    <div class="tools">
-      <button id="guide" aria-label="Guide"></button>
-      <span class="local"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></svg>Local only</span>
+  <div class="shell">
+    <div class="mobileBar">
+      <div class="brand">
+        <svg viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="10" fill="currentColor"/>
+          <path d="M5 19h6l4-10 6 18 4-11 2 3h4" fill="none" stroke="#0E2530" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>ChainPulse</span>
+      </div>
+      <div class="mobileActions">
+        <span class="localChip"><i></i>Local only</span>
+        <button id="menuToggle" class="iconBtn" aria-label="Toggle navigation" aria-expanded="false" aria-controls="sidebar"></button>
+      </div>
     </div>
-  </header>
-  <main>
-    <div id="error" role="alert" hidden></div>
-    <section id="project" aria-label="Workspace"></section>
-    <div id="page" tabindex="-1"><p role="status">Loading local reports…</p></div>
-    <footer></footer>
-  </main>
-  <dialog aria-labelledby="dialogTitle"><div id="modal"></div></dialog>
-  <template id="packages">
-    <svg class="packages" viewBox="0 0 400 180" fill="none" aria-hidden="true">
-      <defs>
-        <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse">
-          <circle cx="7" cy="7" r="1" fill="#56aa9b" opacity=".36"/>
-        </pattern>
-        <linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".6" stop-color="white"/></linearGradient>
-        <mask id="mesh"><rect width="400" height="180" fill="url(#fade)"/></mask>
-        <g id="cube" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
-          <path d="M0 0 24 13 24 40 0 53 -24 40 -24 13Z" fill="#f5fffd"/>
-          <path d="M0 26 24 13V40L0 53Z" fill="#b8ede1"/>
-          <path d="M-24 13 0 26V53L-24 40Z" fill="#dcf9f2"/>
-          <path d="M-12 6.5 12 19.5V27"/>
-        </g>
-      </defs>
-      <rect width="400" height="180" fill="url(#dots)" mask="url(#mesh)"/>
-      <g stroke="#58b5a3" stroke-linejoin="round" stroke-width="1.5">
-        <path d="M25 110 155 40 332 135 404 96M115 180 342 58 416 98M67 5 257 108 411 25" stroke-dasharray="4 5" opacity=".65"/>
-        <path d="M91 105 159 69 286 137 357 99M138 135 309 43 378 80"/>
-        <g fill="#f6fffc"><circle cx="159" cy="69" r="4"/><circle cx="286" cy="137" r="4"/><circle cx="357" cy="99" r="4"/><circle cx="188" cy="108" r="4"/></g>
-      </g>
-      <g color="#55ab9b">
-        <use href="#cube" transform="translate(90 78) scale(.72)"/>
-        <use href="#cube" transform="translate(140 107) scale(.82)"/>
-        <use href="#cube" transform="translate(309 15) scale(.8)"/>
-        <use href="#cube" transform="translate(338 87) scale(.9)"/>
-      </g>
-      <g transform="translate(228 88)" stroke-linejoin="round" stroke-linecap="round">
-        <path d="M-54 29 0 58 54 29V38L0 67 -54 38Z" fill="#b2ebde" stroke="#509f91"/>
-        <path d="M-54 29 0 0 54 29 0 58Z" fill="#effffa" stroke="#509f91"/>
-        <g stroke="#127f70" stroke-width="1.8">
-          <path d="M-42 -26 0 -49 42 -26 0 -3Z" fill="#bdffed"/>
-          <path d="M-42 -26 0 -3V44L-42 21Z" fill="#79e2c7"/>
-          <path d="M0 -3 42 -26V21L0 44Z" fill="#2abea3"/>
-          <path d="M-27 -34 15 -11V4L26 -2V-17L-16 -40Z" fill="#edfff9"/>
-          <path d="M-33 12 -20 19M-33 5 -26 9"/>
-        </g>
-      </g>
-    </svg>
-  </template>
+
+    <div id="navBackdrop" class="navBackdrop" hidden></div>
+
+    <aside id="sidebar" class="sidebar" aria-label="Workspaces">
+      <div class="sidebarBrand">
+        <div class="brand">
+          <svg viewBox="0 0 36 36" aria-hidden="true">
+            <rect width="36" height="36" rx="10" fill="currentColor"/>
+            <path d="M5 19h6l4-10 6 18 4-11 2 3h4" fill="none" stroke="#0E2530" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>ChainPulse</span>
+        </div>
+      </div>
+
+      <nav id="nav" class="sidebarNav" aria-label="Primary navigation"></nav>
+
+      <div class="sidebarFoot">
+        <button id="guide" class="navItem"></button>
+        <div class="localStatus" aria-label="Local only mode">
+          <span class="lockIcon" id="lockIcon"></span>
+          <span>Local only</span>
+        </div>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <div class="canvas">
+        <div id="error" class="alert" role="alert" hidden></div>
+        <section id="project" class="pageHead"></section>
+        <div id="page"><p class="loading" role="status">Loading local reports…</p></div>
+        <footer id="footer" class="foot"></footer>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="dialog" aria-labelledby="dialogTitle"><div id="modal"></div></dialog>
 </body>
 </html>
