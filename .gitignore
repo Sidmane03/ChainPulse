@@ -46,6 +46,7 @@ secrets.json
 .claude/
 .cursor/
 .gemini/
+AGENTS.md
 
 # Editors and IDEs
 .vscode/
@@ -64,4 +65,4 @@ Desktop.ini
 *.orig
 
 # Local generated binary documentation (kept locally, excluded from Git)
-docs/ChainPulse_Phase1_Guide.pdf
+docs/*.pdf
